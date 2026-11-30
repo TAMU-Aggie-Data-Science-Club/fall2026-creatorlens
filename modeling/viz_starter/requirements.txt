@@ -1,0 +1,3 @@
+# Visualization starter only (no modeling dependencies): pip install -r requirements.txt
+pandas>=2.0
+plotly>=5.0

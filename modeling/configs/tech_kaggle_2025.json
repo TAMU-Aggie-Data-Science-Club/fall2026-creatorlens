@@ -1,0 +1,40 @@
+{
+  "run_name": "tech_kaggle_2025",
+  "cohort_label": "youtube_tech_channels",
+  "input": {
+    "kind": "video_csv",
+    "path": "data/raw/kaggle/kenzabz8-youtube-tech-channels/youtube_tech_videos_20251120_133004.csv",
+    "column_map": {
+      "views": "view_count",
+      "likes": "like_count",
+      "comments": "comment_count",
+      "scraped_at": "observed_at"
+    }
+  },
+  "filters": {
+    "published_start": "2024-11-22",
+    "published_end": "2026-11-17",
+    "shorts_max_seconds": 180
+  },
+  "topics": {
+    "k": 11,
+    "k_candidates": [4, 5, 6, 7, 8, 9, 10, 11, 12],
+    "reference_k": 8,
+    "min_cluster_size": 15,
+    "manual_labels_path": "modeling/configs/labels/tech_kaggle_2025.csv"
+  },
+  "performance": {
+    "k": 4,
+    "k_candidates": [2, 3, 4, 5, 6, 7, 8],
+    "n_components": 3,
+    "min_videos": 30
+  },
+  "baseline": {
+    "enabled": true,
+    "topic_k": 8,
+    "performance_k": 4,
+    "performance_published_start": "2024-11-22",
+    "performance_published_end": "2026-11-17",
+    "reference_assignments_path": "data/raw/experimental_baseline/dashboard_video_performance.csv"
+  }
+}

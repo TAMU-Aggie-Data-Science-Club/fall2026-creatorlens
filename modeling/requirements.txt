@@ -1,0 +1,17 @@
+# Dependencies of the CreatorLens modeling package (modeling/).
+# Install from the repository root:  python -m pip install -r modeling/requirements.txt
+# Minimum versions are the ones the pipeline and tests were verified with.
+
+# Core pipeline: python -m modeling.run
+pandas>=3.0
+numpy>=2.0
+scikit-learn>=1.9
+sentence-transformers>=6.0   # installs PyTorch; first run downloads all-MiniLM-L6-v2
+matplotlib>=3.9
+
+# Interactive 3D HTML: python -m modeling.interactive (optional; skipped if missing)
+plotly>=6.0
+
+# Read-only Supabase export: python -m modeling.export_supabase_tables (optional)
+psycopg[binary]>=3.2
+python-dotenv>=1.0
