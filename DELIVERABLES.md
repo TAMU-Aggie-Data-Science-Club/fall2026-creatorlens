@@ -11,7 +11,7 @@
 | 3 | Cohort ingestion | Reproducible fetch of channel + top-N videos per channel with resumable caching. | Members | Weeks 2–3 |
 | 4 | EDA | Distributions of engagement metrics, upload cadence patterns, correlations with growth. | Members | Week 3 |
 | 5 | Feature engineering | Upload cadence, title/thumbnail length, view/like ratios, first-week view velocity. | Members | Week 4 |
-| 6 | Clustering + PCA | KMeans / KNN on channels, PCA 2D projection for visualization. | Members | Weeks 4–5 |
+| 6 | Clustering + PCA | Implemented at the **video** level in [`modeling/`](modeling/README.md), because the cohort data is per video. Title-topic clustering (sentence embeddings + KMeans), performance clustering (six engagement features, PCA, KMeans; Shorts and long-form separately), evaluation metrics, and dashboard exports. **Validated on the tech cohort only** (Kaggle snapshot, 2025-11-20). Science/math is supported by configuration but **not yet validated on real data**: it needs a Supabase export. | Members | Weeks 4–5 |
 | 7 | Trajectory analysis | Time-series charts, simple change-point detection, "what changed for this creator?" narrative view. | Members | Weeks 5–6 |
 | 8 | Streamlit dashboard | Channel picker, cohort compare, growth explorer, cluster archetype browser. | Members + PM | Weeks 6–7 |
 | 9 | Handoff & retro | Reproducibility check, short writeup, lessons learned. | PM | Week 8 |
