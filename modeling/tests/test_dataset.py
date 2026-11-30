@@ -59,6 +59,32 @@ class CleanTests(unittest.TestCase):
             self.assertEqual(list(loaded.columns), dataset.SCHEMA)
 
 
+class ChannelFilterTests(unittest.TestCase):
+    def write(self, folder, rows):
+        path = Path(folder) / "filter.csv"
+        pd.DataFrame(rows, columns=["channel_id", "decision", "category"]).to_csv(path, index=False)
+        return path
+
+    def test_excluded_channels_removed_and_unlisted_channels_refused(self):
+        raw = schema_rows(make_videos(n_per_topic=5))
+        ids = sorted(raw["channel_id"].unique())
+        with TemporaryDirectory() as tmp:
+            table = dataset.read_channel_filter(self.write(tmp, [(c, "exclude" if c == ids[0] else "include", "x") for c in ids]))
+            kept, excluded = dataset.apply_channel_filter(raw, table)
+            self.assertEqual(set(excluded["channel_id"]), {ids[0]})
+            self.assertEqual(len(kept) + len(excluded), len(raw))
+            partial = dataset.read_channel_filter(self.write(tmp, [(c, "include", "x") for c in ids[1:]]))
+            with self.assertRaises(ValueError):
+                dataset.apply_channel_filter(raw, partial)
+
+    def test_invalid_filter_files_rejected(self):
+        with TemporaryDirectory() as tmp:
+            with self.assertRaises(ValueError):
+                dataset.read_channel_filter(self.write(tmp, [("UC1", "maybe", "x")]))
+            with self.assertRaises(ValueError):
+                dataset.read_channel_filter(self.write(tmp, [("UC1", "include", "x"), ("UC1", "exclude", "x")]))
+
+
 class SupabaseExportTests(unittest.TestCase):
     def write_export(self, folder):
         pd.DataFrame({"cohort_id": ["1", "2"],
@@ -97,6 +123,16 @@ class SupabaseExportTests(unittest.TestCase):
             self.assertEqual(seed_only["view_count"].astype(int).item(), 10)
             clean, _ = dataset.clean(out)
             self.assertEqual(len(clean), 1)
+
+    def test_snapshot_date_keeps_one_observation_day(self):
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            self.write_export(folder)
+            day = dataset.load_supabase_export(folder, "youtube_science_math_channels", snapshot_date="2026-11-29")
+            self.assertEqual(day["view_count"].astype(int).item(), 290)
+            # The tech video has no snapshot on 2026-11-30, so it is left out rather than using an older one.
+            none = dataset.load_supabase_export(folder, "youtube_tech_channels", snapshot_date="2026-11-30")
+            self.assertTrue(none.empty)
 
     def test_unknown_cohort_and_missing_tables_raise(self):
         with TemporaryDirectory() as tmp:

@@ -8,7 +8,16 @@ The guide is organized by chart. For each one it says:
 - how to read the result;
 - what *not* to conclude from it.
 
-> **Paths.** In the handoff folder, CSVs are in `csv/`, figures in `figures/`, and the starter script in `starter/`. In the repository, the same files are produced in `data/processed/modeling/tech_kaggle_2025/`.
+> **Which cohort?** Every package contains this same guide. Its worked examples, numbers, and the "Topic labels" and "Data-quality" sections describe the historical **tech Kaggle 2025** baseline. For the cohort in *your* package (its counts, chosen k, scores, label status, flagged topics, and age check) read **`COHORT_SUMMARY.md`** in the same folder. There are four runs:
+>
+> | Package | Role | Use it for |
+> |---|---|---|
+> | `tech_kaggle_2025` | Historical tech baseline (2025 snapshot) | The original research comparison |
+> | `tech_supabase_2026_11` | Current tech run (2026-11-30 snapshot) | Current tech charts |
+> | `science_math_filtered_2026_11` | **Primary** science/math run (reviewed channel filter) | Science/math charts |
+> | `science_math_supabase_2026_11` | Unfiltered science/math comparison | Comparison only: about 39% off-topic news |
+>
+> **Paths.** In the handoff folder, CSVs are in `csv/`, figures in `figures/`, and the starter script in `starter/`. In the repository, the same files are produced in `data/processed/modeling/<run_name>/`.
 >
 > Every column is defined in [`DATA_DICTIONARY.md`](DATA_DICTIONARY.md), with type, units, whether it can be empty, and whether it can be compared across cohorts and formats.
 
@@ -52,7 +61,7 @@ fig.show()                                                # or, in Streamlit: st
 
 | Function | Arguments |
 |---|---|
-| `fig_performance_3d` | `videos`, `video_format` |
+| `fig_performance_3d` | `videos`, `video_format`, optional `variance` (adds % of variance to the axes) |
 | `fig_semantic_map` | `videos`, optional `video_format` |
 | `fig_topic_performance_heatmap` | `matrix`, `video_format` |
 | `fig_profile_heatmap` | `profiles`, `video_format` |
@@ -62,16 +71,22 @@ fig.show()                                                # or, in Streamlit: st
 
 ---
 
+### Conventions in every figure
+
+- **Footer.** Every PNG has a small footer naming the run, the cohort, and whether topic labels are reviewed or automatic. A figure shared on its own can't be mistaken for another cohort's.
+- **Sample sizes.** Group sizes are shown wherever a percentage or distribution is drawn: `[n videos]` on heatmap rows, `n=` on bars and boxes. Groups with fewer than 10 videos are marked `*`, and their percentages are unreliable.
+- **Explained variance.** 3D performance axes show how much of the variance each component keeps; the semantic map's subtitle says how little the 2D map keeps.
+
 ## Six things not to mix up
 
 | Don't confuse… | …with | The difference |
 |---|---|---|
 | **Semantic topics** (`topic_cluster`, `topic_label`) | **Performance groups** (`performance_cluster`, `performance_rank`) | Topics group videos by **what the title is about**. Performance groups group videos by **how the numbers look** (views, likes, comments, rates, views per day). They come from two separate models; a video has one of each, and comparing them is the point of the topic × performance charts. |
 | **Performance PCA** (`perf_pc1`, `perf_pc2`, `perf_pc3`) | **Semantic map coordinates** (`semantic_viz_x`, `semantic_viz_y`) | The performance PCA is **part of the model**: the performance groups were found in exactly these three coordinates. The semantic coordinates are a **picture only**: a flattening of title meaning that keeps about 8% of the information and was never used to form topics. |
-| **Views per day** (`views_per_day`) | **Growth over time** | Views per day is `view_count / age_days`: the **average over the video's whole life**, measured once. It is not how fast a video or channel is growing now. Real growth needs repeated snapshots (the November 2026 Supabase data), which is not in this run. |
+| **Views per day** (`views_per_day`) | **Growth over time** | Views per day is `view_count / age_days`: the **average over the video's whole life**, measured once. It is not how fast a video or channel is growing now. Real growth needs repeated snapshots. The Supabase export does contain daily November 2026 snapshots, but every run here uses **one observation day per video**, so none of them measures growth. |
 | **Reach** | **Engagement** | Reach is how many people saw it: `view_count`, `views_per_day`. Engagement is how much viewers reacted *per view*: `like_rate_pct`, `comment_rate_pct`. A video can have huge reach and ordinary engagement, or the reverse. |
 | **Cluster numbers** (`topic_cluster`, `performance_cluster`) | **Performance rank** (`performance_rank`) | Cluster numbers are **arbitrary IDs**: "cluster 0" is not better or first, and the numbers change if the model is re-run. `performance_rank` is **ordered**: 1 = the group with the highest median views per day *within that format*. Always show ranks and labels, never raw cluster numbers. |
-| **Verified: tech cohort** | **Unverified: science/math** | Everything here was produced and checked on the **tech cohort** (Kaggle snapshot of 2025-11-20). The same code is designed to run on science/math, but **that has not been run** because the science/math data has not been exported from Supabase. No science/math numbers exist yet. |
+| **Reviewed labels** (`topic_label_source` = `manual_review`) | **Automatic labels** (`automatic`) | All three primary runs (tech Kaggle 2025, tech Supabase 2026-11, filtered science/math) have reviewed, approved labels. Automatic labels (three title words, e.g. "gaming / pc / gaming pc") appear only in the unfiltered science/math comparison. Every figure's footer says which kind it shows. |
 
 ---
 
@@ -274,7 +289,9 @@ Example (tech long-form): rank 4 is "Low reach, high engagement". Its views are 
 
 ---
 
-## Topic labels and flagged topics
+## Topic labels and flagged topics (tech Kaggle 2025 run)
+
+> Other packages: see `COHORT_SUMMARY.md` and `csv/topic_label_review.csv` for that cohort's labels and flags.
 
 All 11 tech topics have **reviewed labels**, approved 2026-11-30 (`topic_label_source` = `manual_review`). The automatic labels are kept for reproducibility in `csv/topic_summary.csv` (`auto_label`) and `csv/topic_label_review.csv`. Labels change names only, never which videos belong to which topic.
 
@@ -300,7 +317,9 @@ All 11 tech topics have **reviewed labels**, approved 2026-11-30 (`topic_label_s
 
 Even the unflagged topics have soft edges: Software Careers and Mobile Devices overlap noticeably with their neighbors. Treat every topic as "mostly about", not "only about".
 
-## Data-quality limitations
+## Data-quality limitations (tech Kaggle 2025 run)
+
+> Other packages: see `COHORT_SUMMARY.md` and the `quality/` folder (exclusions, channel coverage, feature checks).
 
 - **Off-topic football videos (topic 7).**
   - **What:** 9 long-form videos are Georgia high-school football highlights. They are every video from the channel `channel_name` = "Georgia Web Development" in this dataset.
@@ -314,16 +333,22 @@ Even the unflagged topics have soft edges: Software Careers and Mobile Devices o
 
 | Cohort | Status |
 |---|---|
-| Tech (`youtube_tech_channels`), Kaggle snapshot 2025-11-20, 1,051 videos (270 Shorts, 781 long-form), 118 channels | **Verified**: produced, validated, baseline reproduced |
-| Tech, November 2026 Supabase snapshots | Not run: needs a database export |
-| Science/math (`youtube_science_math_channels`) | Not run: needs a database export. The pipeline supports it without code changes, but its results, labels, and charts have not been checked. Expect few or no Shorts (the collector skipped them). |
+| Tech (`youtube_tech_channels`), Kaggle snapshot 2025-11-20 (`tech_kaggle_2025`), 1,051 videos | **Historical baseline, finalized.** Validated, baseline reproduced, 11 labels approved. |
+| Tech, Supabase snapshot 2026-11-30 (`tech_supabase_2026_11`), 2,055 videos | **Current tech run, finalized.** Validated; 10 approved labels (topics 0, 1, and 6 flagged mixed; 3, 4, and 7 channel-dominated). Its topics are not the Kaggle topics. |
+| Science/math, filtered (`science_math_filtered_2026_11`), 840 videos from 77 channels | **Primary science/math run, finalized.** Reviewed channel filter, 8 approved labels (topics 2 and 5 flagged mixed). Topic assignments are unstable; treat topics as exploratory. |
+| Science/math, unfiltered (`science_math_supabase_2026_11`), 1,825 videos | **Comparison only.** About 39% of its videos are off-topic news; do not use it for science/math conclusions. |
 
 To combine cohorts later, stack the per-cohort `videos.csv` files and facet or filter by `cohort`. Compare only columns marked comparable across cohorts in the data dictionary. `topic_label`, ranks, and all PCA coordinates are **not** comparable across cohorts.
 
 ## General limitations
 
-- **Association only.** Channel audience size and video age are not controlled for.
-- **One snapshot.** Each video was measured once, so nothing here shows change over time.
-- **"Shorts" means under 180 seconds,** not YouTube's own Shorts label.
-- **English-focused titles model.** Non-English titles cluster by language.
-- **One cohort.** These 130 tech channels are not a sample of all of YouTube.
+- **Association only.** Channel audience size is not controlled for.
+- **Age effect on performance.** `views_per_day` is a lifetime average, so it depends on video age:
+  - In tech, older videos have lower views per day (rank correlation −0.44).
+  - In filtered science/math, the "engaged niche" groups are much older (about 150 days) than the others (about 30–50 days).
+  - Check the age table in `COHORT_SUMMARY.md` before calling one rank "better".
+- **"Shorts" = duration under 180 seconds,** not YouTube's official Shorts flag (the API does not expose it). In science/math most "Shorts" are short regular uploads (median about 104 s), because the collector skipped real Shorts.
+- **Topic instability.** Filtered science/math topics agree only about 0.44 across re-runs, so many videos sit between neighboring topics. Show topics as exploratory groupings, and mark mixed topics (`topic_quality_flag`).
+- **Small groups.** Several Shorts topic groups have fewer than 10 videos (marked `*`); don't headline their percentages.
+- **English-focused title model.** Non-English titles may cluster by language.
+- **Selected cohorts.** Each cohort is a chosen list of about 130 channels, not a sample of all of YouTube. Science/math is shown after a reviewed channel filter; see the unfiltered comparison package for what was removed.

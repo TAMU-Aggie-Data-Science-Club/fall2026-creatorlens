@@ -28,7 +28,7 @@ FEATURE_NAMES = ["views", "likes", "comments", "like rate", "comment rate", "vie
 
 CSV_FILES = ["videos.csv", "topic_summary.csv", "topic_performance_matrix.csv", "topic_performance_summary.csv",
              "highest_reach_by_topic.csv", "performance_profiles.csv", "performance_pca_loadings.csv",
-             "topic_k_evaluation.csv", "performance_k_evaluation.csv"]
+             "topic_k_evaluation.csv", "performance_k_evaluation.csv", "performance_pca_variance.csv"]
 
 
 def load(data_dir) -> dict:
@@ -52,13 +52,22 @@ def _hover(df, fields):
     return {k: v for k, v in fields.items() if k in df.columns}
 
 
+def _axis_labels(variance, video_format):
+    names = {f"perf_pc{i}": f"perf PC{i}" for i in (1, 2, 3)}
+    if variance is None:
+        return names
+    v = variance[variance["video_format"] == video_format].set_index("component")["explained_variance_ratio"]
+    return {c: f"{n} ({v[c]:.0%} of variance)" if c in v else n for c, n in names.items()}
+
+
 def _rank_label(df):
     return ("Rank " + df["performance_rank"].astype(int).astype(str) + " · "
             + df["performance_description"].str.split(" \\(").str[0])
 
 
 # 1. 3D performance clusters ------------------------------------------------------------------
-def fig_performance_3d(videos, video_format):
+def fig_performance_3d(videos, video_format, variance=None):
+    """3D performance groups. ``variance`` (performance_pca_variance.csv) adds explained variance to the axes."""
     sub = videos[(videos["video_format"] == video_format) & videos["performance_rank"].notna()].copy()
     sub["performance_group"] = _rank_label(sub)
     order = sorted(sub["performance_group"].unique())
@@ -71,8 +80,7 @@ def fig_performance_3d(videos, video_format):
                                 "views_per_day": ":,.0f", "like_rate_pct": ":.2f", "performance_group": False,
                                 "perf_pc1": False, "perf_pc2": False, "perf_pc3": False}),
         opacity=0.75, title=f"{video_format}: performance groups ({len(sub)} videos)",
-        labels={"perf_pc1": "perf PC1", "perf_pc2": "perf PC2", "perf_pc3": "perf PC3",
-                "performance_group": "Performance group"})
+        labels={**_axis_labels(variance, video_format), "performance_group": "Performance group"})
     fig.update_traces(marker={"size": 3})
     return fig
 
@@ -195,7 +203,7 @@ def all_figures(tables) -> dict:
         if fmt not in modeled:
             continue
         tag = fmt.lower().replace("-", "_")
-        figs[f"performance_3d_{tag}"] = fig_performance_3d(videos, fmt)
+        figs[f"performance_3d_{tag}"] = fig_performance_3d(videos, fmt, tables.get("performance_pca_variance.csv"))
         figs[f"topic_performance_{tag}"] = fig_topic_performance_heatmap(tables["topic_performance_matrix.csv"], fmt)
         figs[f"performance_profiles_{tag}"] = fig_profile_heatmap(tables["performance_profiles.csv"], fmt)
     return figs

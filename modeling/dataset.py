@@ -34,11 +34,14 @@ def load_video_csv(path, column_map=None) -> pd.DataFrame:
     return df[SCHEMA].copy()
 
 
-def load_supabase_export(folder, cohort_name, snapshot_sources=None, as_of_date=None) -> pd.DataFrame:
+def load_supabase_export(folder, cohort_name, snapshot_sources=None, as_of_date=None,
+                         snapshot_date=None) -> pd.DataFrame:
     """Join exported Supabase tables into one row per cohort video (its latest snapshot).
 
     ``snapshot_sources`` restricts which snapshot rows count (e.g. only the November API
     observations); ``as_of_date`` (YYYY-MM-DD, inclusive) ignores later collection dates.
+    ``snapshot_date`` (YYYY-MM-DD) keeps only snapshots from exactly that collection date, so
+    every video is observed on the same day; videos without one are left out.
     """
     folder = Path(folder)
     missing = [t for t in SUPABASE_TABLES[:5] if not (folder / f"{t}.csv").exists()]
@@ -59,6 +62,8 @@ def load_supabase_export(folder, cohort_name, snapshot_sources=None, as_of_date=
         snaps = snaps[snaps["source"].isin(snapshot_sources)]
     if as_of_date:
         snaps = snaps[snaps["collection_date"] <= as_of_date]
+    if snapshot_date:
+        snaps = snaps[snaps["collection_date"] == snapshot_date]
     snaps = snaps.assign(_order=_utc(snaps["collected_at"]))
     latest = snaps.sort_values(["video_id", "collection_date", "_order"]).groupby("video_id").tail(1)
 
@@ -71,12 +76,51 @@ def load_supabase_export(folder, cohort_name, snapshot_sources=None, as_of_date=
     return out[SCHEMA].copy()
 
 
+FILTER_DECISIONS = {"include", "exclude"}
+
+
+def read_channel_filter(path) -> pd.DataFrame:
+    """A reviewed channel classification: one row per channel_id with decision include/exclude."""
+    table = pd.read_csv(path, dtype={"channel_id": str})
+    missing = {"channel_id", "decision"} - set(table.columns)
+    if missing:
+        raise ValueError(f"{Path(path).name} is missing columns {sorted(missing)}")
+    bad = set(table["decision"]) - FILTER_DECISIONS
+    if bad:
+        raise ValueError(f"{Path(path).name} has unknown decisions {sorted(bad)}; use include or exclude")
+    if not table["channel_id"].is_unique:
+        raise ValueError(f"{Path(path).name} lists a channel more than once")
+    return table
+
+
+def apply_channel_filter(raw: pd.DataFrame, table: pd.DataFrame):
+    """Keep only videos from channels marked include. Returns (kept, excluded_rows).
+
+    Every loaded channel must appear in the table, so a channel added to the cohort later is
+    never included or excluded silently; it must be reviewed first.
+    """
+    unlisted = set(raw["channel_id"]) - set(table["channel_id"])
+    if unlisted:
+        raise ValueError(f"{len(unlisted)} loaded channels are not in the channel filter: {sorted(unlisted)[:5]}")
+    excluded_ids = set(table.loc[table["decision"] == "exclude", "channel_id"])
+    mask = raw["channel_id"].isin(excluded_ids)
+    return raw[~mask].copy(), raw[mask].copy()
+
+
 def load_input(config) -> pd.DataFrame:
+    """Load the configured input, then apply the reviewed channel filter if one is configured.
+    The number of rows removed by the filter is kept in ``df.attrs['excluded_by_channel_filter']``."""
     spec = config.input
     path = config.resolve(spec.path)
     if spec.kind == "video_csv":
-        return load_video_csv(path, spec.column_map)
-    return load_supabase_export(path, spec.cohort_name, spec.snapshot_sources, spec.as_of_date)
+        raw = load_video_csv(path, spec.column_map)
+    else:
+        raw = load_supabase_export(path, spec.cohort_name, spec.snapshot_sources, spec.as_of_date,
+                                   spec.snapshot_date)
+    if spec.channel_filter_path:
+        raw, excluded = apply_channel_filter(raw, read_channel_filter(config.resolve(spec.channel_filter_path)))
+        raw.attrs["excluded_by_channel_filter"] = len(excluded)
+    return raw
 
 
 def clean(raw: pd.DataFrame, published_start=None, published_end=None):

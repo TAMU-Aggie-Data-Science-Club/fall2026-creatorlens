@@ -1,5 +1,11 @@
 """Static PNG figures for review. The visualization team should build interactive charts
-from the exported CSVs; these figures document the run."""
+from the exported CSVs; these figures document the run.
+
+Every figure carries a small footer naming the run, the cohort, and whether topic labels are
+reviewed, so a PNG shared on its own cannot be mistaken for another cohort's results.
+"""
+
+import textwrap
 
 import matplotlib
 
@@ -16,6 +22,7 @@ OTHER = "#9c9c9c"
 INK, INK_2 = "#191919", "#666666"
 SEQUENTIAL = LinearSegmentedColormap.from_list("blue", ["#ffffff", "#cce3fd", "#6aabf1", "#2370cd", "#0e3d7e"])
 DIVERGING = LinearSegmentedColormap.from_list("div", ["#1757ac", "#84b9f3", "#efefef", "#f7a77d", "#c4501a"])
+SMALL_N = 10  # below this, a percentage or box is flagged as unreliable
 
 plt.rcParams.update({
     "axes.edgecolor": "#cccccc", "axes.labelcolor": INK_2, "xtick.color": INK_2, "ytick.color": INK_2,
@@ -23,8 +30,22 @@ plt.rcParams.update({
     "font.size": 9, "axes.titlesize": 11,
 })
 
+# Footer text for every figure; set by set_context() before rendering a run.
+_FOOTER = ""
+
+
+def set_context(run_name, cohort, label_status):
+    """Set the footer for the following figures; an empty run_name clears it."""
+    global _FOOTER
+    _FOOTER = f"CreatorLens · run {run_name} · cohort {cohort} · topic labels: {label_status}" if run_name else ""
+
 
 def _save(fig, path):
+    if _FOOTER:
+        # Place the footer just below everything already drawn (legends included), so it never overlaps.
+        bbox = fig.get_tightbbox(fig.canvas.get_renderer())
+        y = bbox.y0 / fig.get_figheight() - 0.01
+        fig.text(0.995, y, _FOOTER, ha="right", va="top", fontsize=7, color=INK_2)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path, dpi=160, bbox_inches="tight")
     plt.close(fig)
@@ -35,26 +56,32 @@ def _short(text, n=28):
     return text if len(text) <= n else text[: n - 1] + "…"
 
 
-def k_evaluation(metrics, silhouette_col, chosen_k, title, path):
+def _wrap(text, width=24):
+    """Wrap long topic labels onto lines instead of truncating, so flags like '(mixed)' stay visible."""
+    return "\n".join(textwrap.wrap(str(text), width)) or str(text)
+
+
+def k_evaluation(metrics, silhouette_col, chosen_k, title, path, note=None):
     """Small multiples (one axis each): silhouette, Davies-Bouldin, inertia vs k."""
-    fig, axes = plt.subplots(1, 3, figsize=(12, 3.2))
+    fig, axes = plt.subplots(1, 3, figsize=(12, 3.4))
     for ax, (col, label) in zip(axes, [(silhouette_col, "Silhouette (higher = better)"),
                                        ("davies_bouldin", "Davies-Bouldin (lower = better)"),
-                                       ("inertia", "Inertia (elbow)")]):
+                                       ("inertia", "Inertia (look for a bend)")]):
         ax.plot(metrics["k"], metrics[col], color=CATEGORICAL[0], lw=2, marker="o", ms=5)
         ax.axvline(chosen_k, color=INK_2, ls="--", lw=1)
         ax.set(xlabel="k", title=label)
         ax.grid(axis="y", color="#eeeeee")
-    fig.suptitle(f"{title} (dashed line = k used)", color=INK)
+    note = "\n".join(textwrap.wrap(note, 120)) if note else ""
+    fig.suptitle(f"{title} (dashed line = k used: {chosen_k})" + (f"\n{note}" if note else ""), color=INK)
     fig.tight_layout()
     _save(fig, path)
 
 
 def heatmap(matrix, row_labels, col_labels, title, path, cmap, vmin, vmax, fmt, cbar_label, annotations=None):
-    fig, ax = plt.subplots(figsize=(1.3 * len(col_labels) + 3.5, 0.45 * len(row_labels) + 1.8))
+    fig, ax = plt.subplots(figsize=(1.3 * len(col_labels) + 4.0, 0.5 * len(row_labels) + 2.0))
     im = ax.imshow(matrix, cmap=cmap, vmin=vmin, vmax=vmax, aspect="auto")
     ax.set_xticks(range(len(col_labels)), col_labels)
-    ax.set_yticks(range(len(row_labels)), [_short(r, 60) for r in row_labels])
+    ax.set_yticks(range(len(row_labels)), [_short(r, 70) for r in row_labels])
     for i in range(matrix.shape[0]):
         for j in range(matrix.shape[1]):
             v = matrix[i, j]
@@ -71,36 +98,40 @@ def heatmap(matrix, row_labels, col_labels, title, path, cmap, vmin, vmax, fmt, 
 
 
 def performance_profile(profile, video_format, path):
-    """How each performance cluster differs from the format's overall average, per feature."""
+    """How each performance group differs from all videos of the same format in this cohort."""
     z = profile[[f"z_{f}" for f in PERFORMANCE_FEATURES]].to_numpy()
     rows = [f"Rank {r} · {d.split(' (')[0]} (n={n})" for r, d, n in
             zip(profile["performance_rank"], profile["description"], profile["video_count"])]
     limit = max(1.5, float(np.nanmax(np.abs(z))))
     heatmap(z, rows, [FEATURE_LABELS[f] for f in PERFORMANCE_FEATURES],
-            f"{video_format}: performance cluster profiles vs. cohort average", path,
-            DIVERGING, -limit, limit, "{:+.2f}", "Cluster median, z-score vs. all videos")
+            f"{video_format}: how each performance group differs from all {video_format} videos in this cohort",
+            path, DIVERGING, -limit, limit, "{:+.2f}", "Group median vs. format mean\n(standard deviations)")
 
 
 def topic_performance(matrix, video_format, path):
-    """Percentage of each topic's videos in each performance rank."""
+    """Percentage of each topic's videos in each performance rank; row labels carry the topic size."""
     pivot = matrix.pivot_table(index="topic_label", columns="performance_rank",
                                values="pct_within_topic", fill_value=0)
     counts = matrix.pivot_table(index="topic_label", columns="performance_rank",
                                 values="video_count", fill_value=0)
     pivot = pivot.sort_values(pivot.columns[0], ascending=False)
     counts = counts.loc[pivot.index, pivot.columns]
+    totals = counts.sum(axis=1).astype(int)
     notes = [[f"\n(n={int(c)})" for c in row] for row in counts.to_numpy()]
+    rows = [f"{t} [{n} videos]" + (" *" if n < SMALL_N else "") for t, n in totals.items()]
     cols = [f"Rank {r}" + ("\nhighest reach" if r == 1 else "") for r in pivot.columns]
-    heatmap(pivot.to_numpy(), list(pivot.index), cols, f"{video_format}: topic vs. performance rank",
-            path, SEQUENTIAL, 0, 100, "{:.0f}%", "% of topic's videos", notes)
+    title = f"{video_format}: share of each topic's videos in each performance rank"
+    if (totals < SMALL_N).any():
+        title += f"\n* fewer than {SMALL_N} videos: percentages are unreliable"
+    heatmap(pivot.to_numpy(), rows, cols, title, path, SEQUENTIAL, 0, 100, "{:.0f}%", "% of topic's videos", notes)
 
 
 def correlations(corr_long, path):
     m = corr_long.pivot(index="feature_a", columns="feature_b", values="spearman")
     m = m.loc[PERFORMANCE_FEATURES, PERFORMANCE_FEATURES]
     labels = [FEATURE_LABELS[f] for f in PERFORMANCE_FEATURES]
-    heatmap(m.to_numpy(), labels, labels, "Spearman correlation of performance features", path,
-            DIVERGING, -1, 1, "{:.2f}", "Spearman rho")
+    heatmap(m.to_numpy(), labels, labels, "Spearman correlation of the six performance features (all videos)",
+            path, DIVERGING, -1, 1, "{:.2f}", "Spearman rho")
 
 
 def _topic_colors(summary):
@@ -127,27 +158,29 @@ def semantic_map(videos, summary, variance, path):
     axes[0][0].set_ylabel(f"Semantic PC2 ({variance[1]:.1%} of variance)")
     seen, handles = set(), []
     for c in summary.sort_values("video_count", ascending=False)["topic_cluster"]:
-        name = _short(labels[c], 40) if colors[c] != OTHER else "Other topics"
+        name = str(labels[c]) if colors[c] != OTHER else "Other topics"
         if name in seen:
             continue
         seen.add(name)
         handles.append(plt.Line2D([0], [0], marker="o", ls="", color=colors[c], label=name, ms=7))
-    fig.legend(handles=handles, loc="lower center", ncol=min(4, len(handles)), frameon=False,
+    fig.legend(handles=handles, loc="lower center", ncol=min(3, len(handles)), frameon=False,
                bbox_to_anchor=(0.5, -0.02))
-    fig.suptitle("Title semantics (2D PCA, visualization only) - color = topic, size = log views/day",
+    fig.suptitle(f"Title semantics: 2D map for visualization only (keeps {sum(variance[:2]):.1%} of the "
+                 "embedding variance; not used for clustering)\ncolor = topic, point size = log views per day",
                  color=INK)
-    fig.tight_layout(rect=[0, 0.1, 1, 1])
+    fig.tight_layout(rect=[0, 0.13, 1, 1])
     _save(fig, path)
 
 
 def _metric_by_topic(videos, column, xlabel, title, path, log_scale):
-    """Box plot of one per-video metric for each topic, one panel per format.
-    Topics are ordered by their overall median so both panels share one order."""
+    """Box plot of one per-video metric for each topic, one panel per format, with the number of
+    videos behind each box. Topics are ordered by their overall median so panels share one order."""
     formats = [f for f in ["Shorts", "Long-form"] if f in set(videos["video_format"])]
     order = videos.groupby("topic_label")[column].median().sort_values(ascending=False).index
     # Shared x-axis so the two formats can be compared directly.
-    fig, axes = plt.subplots(1, len(formats), figsize=(7.5 * len(formats), 0.45 * len(order) + 2),
+    fig, axes = plt.subplots(1, len(formats), figsize=(8 * len(formats), 0.5 * len(order) + 2.2),
                              squeeze=False, sharey=True, sharex=True)
+    small = False
     for ax, fmt in zip(axes[0], formats):
         sub = videos[videos["video_format"] == fmt]
         data = [sub.loc[sub["topic_label"] == t, column].dropna().to_numpy() for t in order]
@@ -157,20 +190,26 @@ def _metric_by_topic(videos, column, xlabel, title, path, log_scale):
         ax.boxplot([data[i] for i in keep], positions=keep, orientation="horizontal", widths=0.6,
                    patch_artist=True, boxprops={"facecolor": "#cce3fd", "edgecolor": "#2370cd"},
                    medianprops={"color": INK, "lw": 1.5}, flierprops={"markersize": 2, "alpha": 0.4})
+        for i, d in enumerate(data):
+            flag = " *" if 0 < len(d) < SMALL_N else ""
+            small = small or bool(flag)
+            ax.text(1.0, i, f"n={len(d)}{flag}", transform=ax.get_yaxis_transform(), ha="left", va="center",
+                    fontsize=7, color=INK_2, clip_on=False)
         if log_scale:
             ax.set_xscale("log")
         ax.set(title=f"{fmt} ({len(sub)} videos)", xlabel=xlabel)
         ax.grid(axis="x", color="#eeeeee")
-    axes[0][0].set_yticks(range(len(order)), [_short(t, 34) for t in order])
+    axes[0][0].set_yticks(range(len(order)), [_short(t, 60) for t in order])
     axes[0][0].invert_yaxis()
-    fig.suptitle(title, color=INK)
+    fig.suptitle(title + (f"\n* fewer than {SMALL_N} videos: the box is unreliable" if small else ""), color=INK)
     fig.tight_layout()
     _save(fig, path)
 
 
 def reach_by_topic(videos, path):
     """Distribution of views per day for each topic (log axis)."""
-    _metric_by_topic(videos, "views_per_day", "Views per day (log scale)", "Reach by topic", path, True)
+    _metric_by_topic(videos, "views_per_day", "Views per day (lifetime average; log scale)",
+                     "Reach by topic", path, True)
 
 
 def like_rate_by_topic(videos, path):
@@ -180,22 +219,33 @@ def like_rate_by_topic(videos, path):
 
 def highest_reach_by_topic(highest, path):
     """Share of each topic's videos in performance rank 1, Shorts vs. long-form (grouped bars).
-    Built from highest_reach_by_topic.csv; topics with no videos in a format show no bar."""
+    Built from highest_reach_by_topic.csv; each bar is labeled with its percentage and topic size."""
     formats = [f for f in ["Shorts", "Long-form"] if f"{_tag(f)}_rank1_pct" in highest]
     data = highest.sort_values(f"{_tag(formats[0])}_rank1_pct", ascending=False, na_position="last")
     x = np.arange(len(data))
     width = 0.8 / len(formats)
-    fig, ax = plt.subplots(figsize=(max(8, 0.9 * len(data) + 2), 5))
+    fig, ax = plt.subplots(figsize=(max(10, 1.35 * len(data) + 2), 5.8))
+    small = False
     for i, fmt in enumerate(formats):
         values = data[f"{_tag(fmt)}_rank1_pct"].to_numpy(dtype=float)
+        totals = data[f"{_tag(fmt)}_total"].to_numpy(dtype=float)
         bars = ax.bar(x + (i - (len(formats) - 1) / 2) * width, np.nan_to_num(values), width * 0.92,
                       color=CATEGORICAL[i], label=fmt)
-        ax.bar_label(bars, labels=["" if np.isnan(v) else f"{v:.0f}%" for v in values],
-                     fontsize=7, color=INK_2, padding=2)
-    ax.set_xticks(x, [_short(t, 34) for t in data["topic_label"]], rotation=30, ha="right")
-    ax.set(ylim=(0, 100), ylabel="% of topic's videos in rank 1 (highest reach)")
-    ax.set_title("Highest-reach videos by topic and format")
-    ax.legend(frameon=False)
+        labels = []
+        for v, n in zip(values, totals):
+            if np.isnan(v) or np.isnan(n):
+                labels.append("")
+                continue
+            flag = "*" if n < SMALL_N else ""
+            small = small or bool(flag)
+            labels.append(f"{v:.0f}%\nn={int(n)}{flag}")
+        ax.bar_label(bars, labels=labels, fontsize=7, color=INK_2, padding=2)
+    ax.set_xticks(x, [_wrap(t, 15) for t in data["topic_label"]], fontsize=8)
+    ax.set(ylim=(0, 110), ylabel="% of topic's videos in rank 1 (highest reach)")
+    ax.set_yticks(range(0, 101, 20))
+    ax.set_title("Highest-reach videos by topic and format (n = topic's videos in that format)"
+                 + (f"\n* fewer than {SMALL_N} videos: percentage is unreliable" if small else ""))
+    ax.legend(frameon=False, loc="upper right")
     ax.grid(axis="y", color="#eeeeee")
     ax.set_axisbelow(True)
     fig.tight_layout()
@@ -210,15 +260,16 @@ def _tag(video_format):
 RANK_COLORS = ["#0f4a96", "#2370cd", "#519ced", "#84b9f3", "#b6d5f8", "#cce3fd"]
 
 
-def performance_3d(videos, profiles, video_format, path):
+def performance_3d(videos, profiles, video_format, path, variance=None):
     """Static 3D view of the fitted performance model for one format.
 
     Uses the stored perf_pc1..3 coordinates (the PCA the model was fit on; nothing is refit).
-    Centroids are the per-cluster means in that space, which is what K-means converged to.
+    Group centers are the per-group means in that space, which is what K-means converged to.
+    ``variance`` (three explained-variance ratios) labels the axes when given.
     """
     sub = videos[(videos["video_format"] == video_format) & videos["performance_rank"].notna()]
     prof = profiles[profiles["video_format"] == video_format]
-    fig = plt.figure(figsize=(9, 7.5))
+    fig = plt.figure(figsize=(9, 7.8))
     ax = fig.add_subplot(111, projection="3d")
     for rank in sorted(sub["performance_rank"].unique()):
         group = sub[sub["performance_rank"] == rank]
@@ -229,7 +280,10 @@ def performance_3d(videos, profiles, video_format, path):
                    color=color, edgecolors="none", label=f"Rank {int(rank)} · {name} (n={len(group)})")
         c = group[["perf_pc1", "perf_pc2", "perf_pc3"]].mean()
         ax.scatter(*c, marker="X", s=160, color=color, edgecolors=INK, linewidths=1)
-    ax.set(xlabel="perf PC1", ylabel="perf PC2", zlabel="perf PC3")
-    ax.set_title(f"{video_format}: performance clusters in model PCA space (X = centroid)")
+    names = [f"perf PC{i + 1}" + (f" ({variance[i]:.0%})" if variance is not None else "") for i in range(3)]
+    ax.set(xlabel=names[0], ylabel=names[1], zlabel=names[2])
+    kept = f"; axes keep {sum(variance):.0%} of the variance" if variance is not None else ""
+    ax.set_title(f"{video_format}: performance groups in the model's PCA space\n"
+                 f"(X = group center{kept}; axis meaning in performance_pca_loadings.csv)")
     ax.legend(loc="upper left", frameon=False, fontsize=8)
     _save(fig, path)

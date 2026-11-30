@@ -1,0 +1,131 @@
+channel_id,channel_name,decision,category,reviewed_individually,reason
+UCBmwzQnSoj9b6HzNmFrg_yw,Google Workspace,exclude,commercial_marketing,no,Productivity-software marketing
+UC7FerAswXewzZ1S7_Ev7ePA,Gorgeous Space,exclude,commercial_marketing,no,Interior-design company
+UC9j-aEJL75uRFbLxx0_NsTA,MSI Global,exclude,commercial_marketing,no,Computer hardware marketing
+UCF0mZ8eOx3ie5yCErYRoT5A,OMEGA,exclude,commercial_marketing,no,Watch brand
+UCdDaVSRgSQMfAE-XKfackUQ,Stark Drones Corporation,exclude,commercial_marketing,no,Investment and product pitches
+UCFuU-5B1eKAWaTeLUu3JuyA,Adventure Time,exclude,entertainment_lifestyle,no,Cartoon Network show
+UC4rlAVgAK0SGk-yTfe48Qpw,BRIGHT SIDE,exclude,entertainment_lifestyle,no,"General infotainment: riddles, 'true stories', occasional science (your decision)"
+UCrPUg54jUy1T_wII9jgdRbg,Chris Ramsay,exclude,entertainment_lifestyle,no,Magic and puzzles
+UCecgDbZRJ8GdmVgNCjuJu5g,Dean Lewis,exclude,entertainment_lifestyle,no,Musician
+UC8EQAfueDGNeqb1ALm0LjHA,Exploring Alternatives,exclude,entertainment_lifestyle,no,Tiny-house and off-grid lifestyle tours
+UCV-5d2ZbKBRCGaG3MXXfXcw,Kebu,exclude,entertainment_lifestyle,no,Musician
+UCpqH8-BBNTsluhcOzFKWLuw,MATTY MATHESON,exclude,entertainment_lifestyle,no,Cooking entertainment
+UCnlmPML0SZPqjwvBwTBqH0g,Mauro Henrique,exclude,entertainment_lifestyle,no,Musician vlogs
+UCTAgbu2l6_rBKdbTvEodEDw,Nerdist,exclude,entertainment_lifestyle,no,Movie and TV pop culture
+UCxoxU-QnI2RhSaAfhfThxHQ,Nico & Vinz,exclude,entertainment_lifestyle,no,Musicians
+UCV5WPVIeMk7CJUJNkCRNUdQ,Originalos,exclude,entertainment_lifestyle,no,Animated comedy
+UCrU5SiHOddIJGrPAR18FM2g,Physics,exclude,entertainment_lifestyle,no,Roblox gaming channel despite its name
+UC1lSkVg0HUiMxW3l-WRICGw,Pietro Boselli,exclude,entertainment_lifestyle,no,"Workout programs, not evidence-based instruction"
+UCyNlnI6hQO3pVHswmGYvQxA,Rachel Pizzolato,exclude,entertainment_lifestyle,no,Fashion and lifestyle vlogs
+UChGJGhZ9SOOHvBB0Y4DOO_w,Ryan's World,exclude,entertainment_lifestyle,no,Children's toy entertainment
+UCEli52HZqbog3LQr5sRzL1A,Shevon Salmon,exclude,entertainment_lifestyle,no,Consumer-tech lifestyle vlogs
+UCRLZb8PpI9N7COmYqHiDH7A,Sofar Sounds,exclude,entertainment_lifestyle,no,Live music
+UCGCbfBsyeB0ZyBvLZo8mn5g,Wizard Games,exclude,entertainment_lifestyle,no,Indie game trailers
+UCUrJTuFfXKKjVYLKHYQpCOA,iwantmylauren,exclude,entertainment_lifestyle,no,Trailer reactions and vlogs
+UCkkY_V2YSa_oln5CXm4zDzw,Ami des Lobbies,exclude,news_politics,no,French political and lobbying commentary
+UC0znI3dRWpNF8lvbPBTlzyw,Charles Veitch,exclude,news_politics,no,Personal vlogs and rants
+UCLH7qUqM0PLieCVaHA7RegA,Gad Saad,exclude,news_politics,no,"Mostly politics, religion, and culture-war commentary (2 of 16 titles are research)"
+UCuKlFRtMIlUKuvefJ-YwUtw,HugoX ChugoX,exclude,news_politics,no,Spanish-language political and current-affairs commentary
+UChBcQ24GbjS5xCXm3K4e8-A,Jessie Gender,exclude,news_politics,no,Politics and pop-culture commentary
+UCksi8_CDUF0DbnLrgIoRrRg,Paul Brandenburg,exclude,news_politics,no,German politics and personal-finance shows
+UCR0sb6TDx2vY0DGsLlDr5BA,Sagarmatha TV,exclude,news_politics,no,Nepali-language TV news
+UC7fWeaHhqgM4Ry-RMpM2YYw,TRT World,exclude,news_politics,no,International news network
+UCJDIGW0ywWw9Kh9_vtwqxXA,William Spaniel,exclude,news_politics,no,War and politics analysis; no mathematical content in titles
+UCUeE7Tm5TVgy0q9hxfBRi1Q,"Bruce H. Lipton, Ph.D.",exclude,pseudoscience,no,New-age claims about belief and biology
+UCqObSfoC2hZh0SmQFMHLdJw,David Wilcock | Divine Cosmos (OFFICIAL),exclude,pseudoscience,no,Spiritual and conspiracy content
+UC3qRYCKPYsxUlSetk7WJqKg,Erich von Däniken Official,exclude,pseudoscience,no,Ancient-astronaut claims
+UC1s4h_N2io3pEoF84id1a-Q,Gregg Braden Official,exclude,pseudoscience,no,Spiritual and pseudo-historical claims
+UCQU_sVZ6eDtX6L5fUGsgV6g,Michael Salla,exclude,pseudoscience,no,'Secret space programs' and exopolitics
+UC7kIy8fZavEni8Gzl8NLjOQ,Alex O'Connor,exclude,reviewed_borderline,yes,"2 of 10 are science (Rovelli, Pollan); mostly religion and philosophy"
+UCvRQKXtIGcK1yEnQ4Te8hWQ,Drugslab,exclude,reviewed_borderline,yes,Drug-experience entertainment (0 modeled)
+UCVIo_UX--1R03WE_U3I6xEA,Engineered Arts,exclude,reviewed_borderline,yes,Humanoid-robot demos and promotion (1 modeled)
+UCaqcvH8EvUtePORpN03jLMg,Intelligence Squared,exclude,reviewed_borderline,yes,"About 3 of 11 touch science; mostly politics, economics, and culture debates"
+UCSHZKyawb77ixDdsGog4iWA,Lex Fridman,exclude,reviewed_borderline,yes,"About 3 of 11 are science; the rest are war, MMA, Roman history, and true crime"
+UC1w6pDb9Bgu5WeFI3pJ5iAg,RTX,exclude,reviewed_borderline,yes,Defense-contractor marketing (3 modeled)
+UCAuUUnT6oDeKwE6v1NGQxug,TED,exclude,reviewed_borderline,yes,"About 4 of 17 modeled talks are science; most are self-help, relationships, and leadership"
+UCsMbp4V8oxzHCMdOUP-3oWw,Unitree Robotics,exclude,reviewed_borderline,yes,"Robot product launches and demos, with little explanation of the engineering; kept excluded on review (product demonstrations, not explanations)"
+UCEOXxzW2vU0P-0THehuIIeg,Captain Disillusion,include,applied_science,no,VFX debunking: evidence-based media literacy (your decision)
+UCam5sCp6mzGBcn8ZBB2RBJg,Conservation International,include,applied_science,no,Conservation science and ecosystem restoration (your decision)
+UCpyLikj1x70S8UPxVqsPr6g,DOST-PAGASA Weather Report,include,applied_science,no,National meteorological agency: forecasts and typhoon science (your decision)
+UCIB_MLJZL0T_s5OUuqhmbVA,Down To Earth,include,applied_science,no,Environment and science journalism (your decision)
+UC68TLK0mAEzUyHx5x5k-S1Q,Jeff Nippard,include,applied_science,no,"Evidence-based training: physiology, biomechanics, exercise science (your decision)"
+UCLhu5JoRWPgEGDoUFfQHTPQ,No-Till Growers,include,applied_science,no,Applied agronomy and soil-conserving farming methods (your decision)
+UCT1yd7gEOrja_gecmA1lT0Q,The Long Now Foundation,include,applied_science,no,Long-term thinking talks across science and society (your decision)
+UC2D2CMWXMOVWx7giW1n3LIg,Andrew Huberman,include,reviewed_borderline,yes,About 9 of 13 are neuroscience and physiology research; some self-help guests
+UCvQECJukTDE2i6aCoMnS-Vg,Big Think,include,reviewed_borderline,yes,"8 of 12 are science or psychology research interviews (Feldman Barrett, Davies, Thaller, Frank)"
+UCjgpFI5dU-D1-kh9H1muoxQ,Hacksmith Industries,include,reviewed_borderline,yes,"Applied engineering builds (prototyping, materials, robotics) presented as entertainment"
+UCJWcF0ex7_doPdIQGbVpDsQ,Lockheed Martin,include,reviewed_borderline,yes,"Most titles are aerospace and space-mission engineering (OSIRIS-REx, X-59, in-space welding); some missile-defense marketing"
+UCYO_jab_esuFRV4b17AJtAw,3Blue1Brown,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCR_kFbcwWy1cKLCkmcMf4lg,ABC Science,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCC552Sd-3nyi_tk2BudLUzA,AsapSCIENCE,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCotg1XiSmuJnFA6RXHKLW4w,BigganPiC,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCpTMWY8NRQby8zXUKhHznfg,CEA,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCrHXK2A9JtiexqwHuWGeSMg,CERN,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCV-a-2sT_5z9bt5lktscUdQ,Colossal Biosciences,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC726J5A0LLFRxQ0SZqr2mYQ,Curious Droid,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCOIHBHRbvncMo7Bf0Vx1zEQ,DARPAtv,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCcv7pspGHmM7AOywuLM1ufA,Doubtnut,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCmXH_moPhfkqCk6S3b9RWuw,Dr Brian Keating,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCYNbYGl89UUowy8oXkipC-Q,Dr. Becky,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCelXvXZDvx8_TdOOffevzGg,Ellie in Space,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCIhYoC2VIAJqCkoIWNHBQ3Q,European Southern Observatory (ESO),include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCyGYwaz6D8NzrfDRDIVmMnQ,FlinnScientific,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCJNcAH2yzV3VAMYIGxCZ8_w,Gutsick Gibbon,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC4zzTEL5tuIgGMvzjk1Ozbg,Henry Segerman,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UClurIMWyJ6VTL5II6yMLYBw,Houston Museum of Natural Science,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCZFipeZtQM5CKUjx6grh54g,Isaac Arthur,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCfi4_aCc2nEhtUMSGqaim_Q,James Webb Space Telescope (JWST),include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UClTpDNIOtgfRkyT-AFGNWVw,Jeri Ellsworth,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC-2YHgc363EdcusLIBbgxzg,Joe Scott,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCsXVk37bltHxD1rDPwtNM8Q,Kurzgesagt – In a Nutshell,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCFbtcTaMFnOAP0pFO1L8hVw,Kyle Hill,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCrPhcbDwqWRc-3tteE2BS6g,Mama Doctor Jones,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCyFgCoP4ovsHbt92vM4zN2A,MicrobeTV,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCeiYXex_fwgYDonaTcSIk6w,MinuteEarth,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCAY-SMFNfynqz1bdoaV8BeQ,NASA Goddard,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCryGec9PdUCLjpJW2mgCuLw,NASA Jet Propulsion Laboratory,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCggQcRNVNRaH3uEb4nqf0zg,NASA's Ames Research Center,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC8JT2m0mKEgvEtie3JNKwew,Naked Science,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCFhXFikryT4aFcLkLw2LBLA,NileRed,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC-V6odR7HzLCuqjYeowPjLA,Nobel Prize,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCoxcjq-8xIDTYp3uz647V5A,Numberphile,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCyp1gCHZJU_fGWFf2rtMkCg,Numberphile2,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCs4aHmggTfFrpkPcWSaBN9g,PBS Infinite Series,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC7_gcs09iThXybpVgjHZ_7g,PBS Space Time,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCtESv1e7ntJaLJYKIO1FoYw,Periodic Videos,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC7DdEm33SyaTDtWYGO2CwdA,Physics Girl,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCJ0yBou72Lz9fqeMXh9mkog,Physics Videos by Eugene Khutoryansky,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCKd49wwdEdIoM-7Fumhwmog,Quint BUILDs,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCH_zYYXkJpULueOVZTkY4Bw,Richard Dawkins Foundation for Reason & Science,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UComwL29zYKujb1JhkB0EcGA,River Monsters™,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCsWq7LZaizhIi-c-Yo_bcpw,Rocket Lab,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCZYTClx2T1of7BRZ86-8fow,SciShow,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCvJiYiBUbw4tmpRSZT2r1Hw,Science Channel,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCsvqEZBO-kNmwuDBbKbfL6A,Science Communication Lab,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCxzC4EngIsMrPmbm6Nxvb-A,Scott Manley,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCvBqzzvUBLCs8Y7Axb-jZew,Sixty Symbols,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC6107grRI4m0o2-emgoDnAA,SmarterEveryDay,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCWqPRUsJlZaDp-PVbqEch9g,Smithsonian Channel,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCAcslQyaqbf06XLWUtv7jJA,Smithsonian National Air and Space Museum,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCQF0f62JXnfFSxKDmN8SDUg,SolarBalls,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCQXVf-94-RV7NVTOhVCNTiQ,Space Telescope Science Institute,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCtI0Hodo5o5dUb67FeUjDeA,SpaceX,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCqoAEDirJPjEUFcF2FklnBA,StarTalk,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCEIwxahdLz7bap-VDs9h35A,Steve Mould,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC1VLQPn9cYSqx8plbk9RxxQ,The Action Lab,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCEWpbFLzoYGPfuWUMFPSaoA,The Organic Chemistry Tutor,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCYeF244yNGuFefuFKqxIAXw,The Royal Institution,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCXgNowiGxwwnLeQ7DXTwXPg,The Science Asylum,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC06E4Y_-ybJgBUMtXx8uNNw,TheBackyardScientist,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCfUs2fCDhx07fkszsJ0jOcA,Thermo Fisher Scientific,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC52kszkc08-acFOuogFl5jw,Tibees,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCHsRtomD4twRf5WVHHk-cMw,TierZoo,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCRfo-DAifrP3lzcxUHtGm_A,Tom Rocks Maths,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCjtUS7-SZTi6pXjUbzGHQCg,Undecided with Matt Ferrell,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UC1XvxnHFtWruS9egyFasP1Q,What about it!?,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCuTxbaNVVMOnerZ03oE-5kw,Wings Over the Rockies Air & Space Museum,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCezOhPRojzE_Du7XQodCKxQ,Ziroth,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UClGTZDyz3CSl92TgDqIr0nw,caltech,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCsqs2kEdAJjP_1DdIqU09BA,carlsagandotcom,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"
+UCkyfHZ6bY2TjqbJhiH8Y2QQ,thebrainscoop,include,science_math,no,"Science, mathematics, engineering, space, medicine, or science education"

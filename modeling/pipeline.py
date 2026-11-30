@@ -8,7 +8,7 @@ import pandas as pd
 
 from sklearn.metrics import silhouette_samples
 
-from . import analysis, baseline, interactive, performance, plots, schema, topics, validate
+from . import analysis, baseline, performance, replot, schema, topics, validate
 from .dataset import clean, load_input
 from .features import add_features
 
@@ -158,7 +158,11 @@ def run(config, embed_fn=None, log=print):
         embed_fn = lambda titles: topics.embed(titles, config.topics.model_name, cache)
 
     raw = load_input(config)
+    excluded_by_filter = raw.attrs.get("excluded_by_channel_filter")
     df, quality = clean(raw, config.filters.published_start, config.filters.published_end)
+    if excluded_by_filter is not None:
+        quality = {"loaded_rows_before_channel_filter": len(raw) + excluded_by_filter,
+                   "dropped_channel_filter": excluded_by_filter, **quality}
     if df.empty:
         raise ValueError("No videos left after cleaning; see the data quality counts")
     df = add_features(df, config.filters.shorts_max_seconds)
@@ -224,31 +228,6 @@ def run(config, embed_fn=None, log=print):
     for name, table in files.items():
         _conform(name, table).to_csv(out / name, index=False)
 
-    plots.k_evaluation(t_metrics, "cosine_silhouette", t_meta["k"], "Topic model: choosing k",
-                       figures / "topic_k_evaluation.png")
-    for fmt in p_prof["video_format"].unique() if len(p_prof) else []:
-        tag = fmt.lower().replace("-", "_")
-        plots.k_evaluation(p_metrics[p_metrics["video_format"] == fmt], "silhouette", p_meta[fmt]["k"],
-                           f"{fmt} performance model: choosing k", figures / f"performance_k_evaluation_{tag}.png")
-        plots.performance_profile(p_prof[p_prof["video_format"] == fmt], fmt,
-                                  figures / f"performance_profiles_{tag}.png")
-        plots.topic_performance(matrix[matrix["video_format"] == fmt], fmt,
-                                figures / f"topic_performance_{tag}.png")
-        plots.performance_3d(videos, p_prof, fmt, figures / f"performance_3d_{tag}.png")
-    plots.correlations(corr[corr["video_format"] == "All"], figures / "feature_correlations.png")
-    plots.semantic_map(videos, t_summary, t_meta["semantic_viz_pca_explained_variance"],
-                       figures / "semantic_map.png")
-    plots.reach_by_topic(videos, figures / "reach_by_topic.png")
-    plots.like_rate_by_topic(videos, figures / "like_rate_by_topic.png")
-    if len(highest) and any(c.endswith("_rank1_pct") for c in highest.columns):
-        plots.highest_reach_by_topic(highest, figures / "highest_reach_by_topic.png")
-    if interactive.available():
-        for path in interactive.write_3d(videos, figures):
-            log(f"interactive: wrote {path.name}")
-    else:
-        log("interactive: plotly not installed; run `python -m modeling.interactive <run_dir>` "
-            "in an environment that has it")
-
     manifest = {
         "run_name": config.run_name, "cohort": config.cohort_label,
         "generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
@@ -257,6 +236,8 @@ def run(config, embed_fn=None, log=print):
         "config": config.to_dict(),
     }
     (out / "run_manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
+    # Figures are drawn from the exported CSVs, so they always match what the dashboard team receives.
+    replot.render_all(out, log=log)
     log(f"wrote {len(files)} CSVs, figures, and run_manifest.json to {out}")
     problems = validate.check(out)
     if problems:

@@ -10,7 +10,7 @@ import pandas as pd
 from modeling import compare_topic_k, validate
 from modeling import config as cfg
 from modeling import export_supabase_tables, pipeline
-from modeling.tests.fixtures import config_dict, fake_embed, make_videos
+from modeling.tests.fixtures import COLUMN_MAP, config_dict, fake_embed, make_videos
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -91,6 +91,22 @@ class PipelineTests(unittest.TestCase):
             splits = pd.read_csv(out / "splits_k2_k3.csv")
             self.assertEqual(int(splits["splits"].sum()), 1)  # one k=2 cluster holds two planted topics
             self.assertEqual(results[3][1]["video_count"].sum(), 120)
+
+    def test_channel_filter_is_applied_and_counted(self):
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            videos = make_videos(n_per_topic=40)
+            ids = sorted(videos["channel_id"].unique())
+            drop = ids[0]
+            pd.DataFrame({"channel_id": ids, "decision": ["exclude" if c == drop else "include" for c in ids]}
+                         ).to_csv(tmp / "filter.csv", index=False)
+            out, manifest = self.run_synthetic(tmp, input={"kind": "video_csv", "path": str(tmp / "videos.csv"),
+                                                          "column_map": COLUMN_MAP,
+                                                          "channel_filter_path": str(tmp / "filter.csv")})
+            q = manifest["data_quality"]
+            self.assertEqual(q["dropped_channel_filter"], int((videos["channel_id"] == drop).sum()))
+            self.assertEqual(q["loaded_rows_before_channel_filter"], len(videos))
+            self.assertNotIn(drop, set(pd.read_csv(out / "videos.csv")["channel_id"]))
 
     def test_cohort_without_shorts_is_handled(self):
         with TemporaryDirectory() as tmp:

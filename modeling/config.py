@@ -20,6 +20,11 @@ class InputConfig:
     cohort_name: Optional[str] = None
     snapshot_sources: Optional[list] = None
     as_of_date: Optional[str] = None
+    # Exact collection date to use (one consistent observation day for every video).
+    snapshot_date: Optional[str] = None
+    # Reviewed channel classification (channel_id, decision include/exclude, ...); see
+    # modeling/configs/channel_filters/. Channels marked exclude are left out of the analysis.
+    channel_filter_path: Optional[str] = None
 
 
 @dataclass

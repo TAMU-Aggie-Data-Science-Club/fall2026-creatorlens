@@ -21,6 +21,7 @@ NON_COLUMN_TOKENS = {
     "fig_distribution", "fig_highest_reach", "fig_k_evaluation", "videos", "matrix", "profiles", "highest",
     "log_x", "mixed", "multilingual", "off_topic_content",
     "data_quality",  # key in run_manifest.json
+    "tech_supabase_2026_11", "science_math_supabase_2026_11", "science_math_filtered_2026_11", "variance",
 }
 
 
@@ -65,7 +66,7 @@ class SchemaDocsTests(unittest.TestCase):
                     if isinstance(n, ast.Constant) and isinstance(n.value, str)}
         # Prefix fragments of f-strings (e.g. "performance_3d_") end with "_" and are not columns.
         column_like = {s for s in literals if re.fullmatch(r"[a-z][a-z0-9_]*[a-z0-9]", s) and "_" in s}
-        allowed = ALL_COLUMNS | {"performance_group", "topic_group", "format_col", "rank1_pct", "video_format",
+        allowed = ALL_COLUMNS | {"perf_pc", "performance_group", "topic_group", "format_col", "rank1_pct", "video_format",
                                  "performance_k_evaluation", "topic_k_evaluation", "semantic_map", "reach_by_topic",
                                  "like_rate_by_topic", "highest_reach_by_topic"}
         self.assertEqual(column_like - allowed, set())

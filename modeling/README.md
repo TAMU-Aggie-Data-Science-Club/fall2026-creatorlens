@@ -9,6 +9,17 @@ It then compares the two groupings and exports dashboard-ready CSVs, evaluation 
 
 Everything is configured per cohort in `modeling/configs/*.json`. No paths, dates, cohort names, or cluster counts are hardcoded in the code.
 
+### The four runs at a glance
+
+| Run (`run_name`) | Role | Data | Status |
+|---|---|---|---|
+| `tech_kaggle_2025` | **Historical tech baseline** | Kaggle tech-channel snapshot, 2025-11-20; 1,051 videos | Final: baseline reproduced, 11 labels approved |
+| `tech_supabase_2026_11` | **Current tech run** | Supabase export, snapshot 2026-11-30; 2,055 videos | Final: 10 labels approved (3 mixed, 3 channel-dominated) |
+| `science_math_supabase_2026_11` | **Unfiltered science/math comparison** | Same export, all 130 registered channels; 1,825 videos | Kept only for comparison: about 39% of its videos are off-topic news |
+| `science_math_filtered_2026_11` | **Primary science/math run** | Same export, reviewed channel filter; 840 videos | Final: 8 labels approved (2 flagged mixed) |
+
+The two tech runs are separate models on different snapshots: their topic numbers and labels do not correspond. Use the filtered run, not the unfiltered one, for science/math results.
+
 ---
 
 ## Quick start
@@ -32,6 +43,9 @@ Every run ends by validating its own exports; it fails loudly if they are incomp
 | `python -m modeling.label_review <run_dir> --proposals modeling/review/<run>_label_proposals.csv` | pandas | Builds `topic_label_review.csv` / `.md`: per topic, the automatic label, the recommended label, flags, five representative titles, coherence, and non-English share. Proposals are not applied; approved labels go in `modeling/configs/labels/<run>.csv` (with an optional `quality_flag` column). |
 | `python -m modeling.build_handoff <run_dir>` | standard library | Assembles `data/processed/modeling/handoff/<run>/` (and a `.zip`): CSVs, figures, docs, and the starter, with a secret scan. |
 | `python -m modeling.schema` | none | Regenerates `DATA_DICTIONARY.md` from `schema.py`, the single definition of every exported column. |
+| `python -m modeling.relabel --config <cfg>` | pandas | Applies newly approved labels from the run's labels file to its existing CSVs (label columns only; no model is refit). Follow with `replot`, `label_review`, and `validate`. |
+| `python -m modeling.replot <run_dir>` | pandas, matplotlib (plotly optional) | Rebuilds every figure, including the interactive 3D HTML, from the run's exported CSVs. Fits no model. The pipeline uses the same code, so figures always match the CSVs. |
+| `python -m modeling.cohort_audit --config <cfg>` | pandas | Before modeling a Supabase export: writes `exclusions.csv` (every step from registered to modeled videos), `channel_coverage.csv` (why each registered channel is or isn't modeled), `feature_checks.csv`, and `data_quality_report.md` into the run folder. `build_handoff` adds them to the package under `quality/`, with a generated `COHORT_SUMMARY.md`. |
 
 **For the visualization team:** start with [`VISUALIZATION_HANDOFF.md`](VISUALIZATION_HANDOFF.md) and [`DATA_DICTIONARY.md`](DATA_DICTIONARY.md). The standalone chart examples in `viz_starter/` need only pandas and plotly.
 
@@ -47,9 +61,29 @@ The Plotly tests in `test_interactive.py` are skipped when plotly is not install
 
 | Config | Input | Status |
 |---|---|---|
-| `tech_kaggle_2025.json` | Kaggle `kenzabz8/youtube-tech-channels` video CSV (scraped 2025-11-20), placed at `data/raw/kaggle/kenzabz8-youtube-tech-channels/youtube_tech_videos_20251120_133004.csv` | Runs today; topic k fixed at 11 after review; includes the baseline comparison |
-| `tech_supabase_2026_11.json` | Supabase export, tech cohort, November 2026 API snapshots only | Needs a Supabase export |
-| `science_math_supabase_2026_11.json` | Supabase export, science/math cohort, latest snapshot per video | Needs a Supabase export |
+| `tech_kaggle_2025.json` | Kaggle `kenzabz8/youtube-tech-channels` video CSV (scraped 2025-11-20), placed at `data/raw/kaggle/kenzabz8-youtube-tech-channels/youtube_tech_videos_20251120_133004.csv` | Historical baseline. Topic k fixed at 11 after review; includes the baseline comparison. |
+| `tech_supabase_2026_11.json` | Export `data/raw/supabase/2026-11-30`, tech cohort: API snapshots from exactly 2026-11-30, published 2024-11-30 to 2026-11-23 | Current tech run. Topic k automatic (10), performance k = 4. |
+| `science_math_supabase_2026_11.json` | Same export and selection rule, science/math cohort, all registered channels | Unfiltered comparison only. |
+| `science_math_filtered_2026_11.json` | Same as above plus `input.channel_filter_path` = `modeling/configs/channel_filters/science_math_channels_2026_11.csv` | Primary science/math run. Topic k fixed at 8, performance k = 3 (see results). |
+
+### Channel filter (science/math)
+
+`input.channel_filter_path` points to a reviewed classification of **every** registered channel: `channel_id`, `channel_name`, `decision` (`include` or `exclude`), `category`, `reviewed_individually`, and `reason`.
+- **Applied at load time.** Channels marked `exclude` are left out when the data is loaded; the Supabase export and cohort membership are never changed.
+- **Fails closed.** The loader refuses to run if any loaded channel is missing from the file, so a channel added to the cohort later must be reviewed before it can be modeled.
+- **Counted in the audit.** The audit reports filtered videos as their own step, by category.
+
+The science/math classification includes channels about traditional science and mathematics, and channels that apply scientific research in practice (e.g. exercise science, applied agronomy, meteorology). It excludes:
+- news and politics;
+- entertainment and lifestyle;
+- unrelated product marketing;
+- unsupported pseudoscientific claims.
+
+It has 84 include and 46 exclude decisions; 12 borderline channels were reviewed individually.
+
+### Supabase snapshot selection
+
+Supabase configs set `input.snapshot_date` so every video is observed on **one collection day**. Without it, the loader would take each video's latest snapshot from any source. That would mix the 2025 Kaggle rows, the 2026-11-12 seed CSV, and November API snapshots. `snapshot_sources` accepts both collectors' labels (`youtube_api`, `youtube_api:science_math`), because a video's daily row carries whichever collector wrote it. The publication window ends 7 days before the snapshot so first-week spikes don't dominate `views_per_day`.
 
 ### Exporting Supabase (read-only)
 
@@ -220,7 +254,7 @@ Every multi-cohort view should stack the per-cohort `videos.csv` files and filte
 
 Every exported column (meaning, type, units, nullability, and comparability across cohorts and formats) is in [`DATA_DICTIONARY.md`](DATA_DICTIONARY.md). It is generated from [`schema.py`](schema.py), so it always matches what the pipeline writes.
 
-## Tech cohort results (`tech_kaggle_2025`)
+## Results: historical tech baseline (`tech_kaggle_2025`)
 
 These come from the 2025-11-20 Kaggle snapshot, published 2024-11-22 to 2026-11-17: 1,051 of 1,300 videos (270 Shorts, 781 long-form) from 118 channels.
 
@@ -269,14 +303,88 @@ These come from the 2025-11-20 Kaggle snapshot, published 2024-11-22 to 2026-11-
 
 The automatic labels and cluster assignments are unchanged (`auto_label` is kept). The semantic topics are **not** all cleanly separated.
 
+## Results: current tech run (`tech_supabase_2026_11`)
+
+From the 2026-11-30 Supabase snapshot, published 2024-11-30 to 2026-11-23: **2,055 videos** (772 Shorts, 1,283 long-form) from 117 of 130 registered channels. Every exclusion is listed in `quality/exclusions.csv`.
+
+- **Topics: k = 10**, chosen automatically (best cosine silhouette, 0.087, with every topic at least 15 videos). Stability is 0.65 across restarts and 0.66 across subsamples.
+  - **Labels (approved 2026-11-30)** are in `modeling/configs/labels/tech_supabase_2026_11.csv`. They were applied with `python -m modeling.relabel`, which rewrites only the label columns, so the clustering was not refit.
+
+| # | Label | Videos | Flag |
+|---|---|---:|---|
+| 0 | Mobile Devices & Gadget Reviews (mixed) | 258 | `mixed` |
+| 1 | Mixed Software, IT & Careers | 350 | `mixed` |
+| 2 | Ethical Hacking & Cybersecurity | 138 | |
+| 3 | Gaming PCs & Hardware | 187 | `channel_dominated` |
+| 4 | Tech Industry & Business News | 170 | `channel_dominated` (Bloomberg Tech, 53%) |
+| 5 | AI & AI Agents | 266 | |
+| 6 | Mixed Short-Form & Miscellaneous Content | 336 | `mixed;off_topic_content` (includes 11 football videos) |
+| 7 | AWS & Cloud Computing | 131 | `channel_dominated` |
+| 8 | JavaScript & Web Development | 89 | |
+| 9 | Python Programming | 130 | |
+
+- **Performance: k = 4 per format,** kept from the original research. The tech clustering was not re-tuned.
+
+| Format | Silhouette | Davies-Bouldin | PCA variance kept | Stability (restarts / subsamples) |
+|---|---:|---:|---:|---|
+| Long-form | 0.336 | 0.983 | 96% | 0.95 / 0.90 |
+| Shorts | 0.364 | 0.931 | 92% | 0.83 / 0.72. **Unstable:** the worst restart agrees only 0.37, because the smallest group has 17 videos |
+
+- **Age.** Views per day falls with video age (rank correlation −0.44), so performance ranks partly reflect age. See `COHORT_SUMMARY.md`.
+
+## Results: unfiltered science/math comparison (`science_math_supabase_2026_11`)
+
+**For comparison only.** All 130 registered channels: 1,825 videos.
+- **Off-topic content.** About 39% of the videos are news and politics, mostly TRT World (296 videos) and the Nepali-language Sagarmatha TV (253). Four of its 10 topics are news. Entertainment and product channels add more off-topic content.
+- **Why this run is kept.** It shows why the channel filter was needed. Do not use it for science/math conclusions.
+
+## Results: primary science/math run (`science_math_filtered_2026_11`)
+
+Same snapshot, window, and minimum age as the other Supabase runs, plus the reviewed channel filter.
+- **Size:** 840 videos (126 Shorts, 714 long-form) from 77 channels.
+- **Filter step:** the filter removed 1,288 snapshot-selected videos: news/politics 805, entertainment/lifestyle 276, borderline channels excluded on review 96, product marketing 59, pseudoscience 52.
+
+**Topics: k = 8, fixed after review.**
+- **Why not silhouette.** Silhouette is nearly flat across k = 3–12 (0.037–0.048), so it cannot choose k.
+- **The stability trade-off.** Only k = 3 is stable (0.88 across restarts), but half its videos fall in one incoherent catch-all. Every k from 4 to 14 is similarly unstable (0.33–0.49). k = 8 gives recognizable science subjects and is the research's reference value.
+- **At k = 8:** silhouette 0.038, Davies-Bouldin 4.77, topic sizes 63–173, stability 0.44 (restarts) and 0.37 (subsamples).
+- **Topic assignments are unstable.** Re-running would move many videos between neighboring topics. Treat topics as exploratory groupings.
+- **Labels (approved 2026-11-30)** are in `modeling/configs/labels/science_math_filtered_2026_11.csv`.
+
+| # | Label | Videos | Flag |
+|---|---|---:|---|
+| 0 | Astronomy & Space Science | 99 | |
+| 1 | Mathematics & AI in Science | 63 | |
+| 2 | Health, Medicine & Life-Science Podcasts (mixed) | 173 | `mixed` |
+| 3 | Wildlife, Fish & Natural History | 100 | |
+| 4 | Energy, Climate & Agriculture | 87 | |
+| 5 | Physics, Chemistry & Math Explainers (mixed) | 146 | `mixed` |
+| 6 | Spaceflight & Rockets | 92 | |
+| 7 | Physics & Cosmology | 80 | |
+
+**Performance: k = 3 per format** (was 4 in the unfiltered run). k = 3 has the best silhouette in both formats.
+
+| Format | Silhouette | Davies-Bouldin | PCA variance kept | Stability (restarts / subsamples) | Groups |
+|---|---:|---:|---:|---|---|
+| Long-form | 0.479 | 0.936 | 98% | 0.997 / 0.981 | High reach 405, engaged niche 73, low reach 236 |
+| Shorts | 0.415 | 1.072 | 95% | 0.78 / 0.81 (worst subsample 0.28) | High reach 66, engaged niche 17, low reach 43 |
+
+- **Shorts alternative.** For Shorts, k = 2 would be more stable but less informative.
+- **Age.** The engaged-niche groups are much older (median 144–152 days, against 31–47 for the other groups). Views per day falls with age (rank correlation −0.22 overall, −0.47 for Shorts).
+- **Example association (not causation):** in long-form, spaceflight (73%) and physics & cosmology (66%) are most often in the highest-reach group; health podcasts (44%) least often.
+
 ## Limitations
 
-- **Association only:** results describe associations, not causes. Channel audience size and video age are not controlled for.
-- **Accumulated reach:** views per day is average accumulated reach over a video's lifetime, not current growth.
-- **Weak topic separation:** even with reviewed labels, topics overlap. Topics 2, 7, and 8 are flagged as mixed.
-- **Off-topic content:** 9 off-topic high-school football videos (channel "Georgia Web Development") sit in topic 7. They were kept for reproducibility; filter by channel to hide them.
-- **English-focused model:** the embedding model is English-focused, so multilingual titles cluster together, e.g. the "mini projeto" topic.
-- **Channel dominance:** a few channels can dominate a topic; check `top_channel_share`.
-- **Approximate Shorts split:** "Shorts" is defined by duration under 180 s, not by YouTube's own label.
-- **Snapshot age:** the tech results use a 2025 snapshot. The November 2026 Supabase snapshots require an export.
-- **Cohort-specific scales:** cluster numbers, ranks, and semantic coordinates are specific to each run, format, and cohort.
+- **Association only.** Results describe associations, not causes. Channel audience size is not controlled for.
+- **Views per day is lifetime average reach, not growth.** It depends on video age, so newer and older videos are not directly comparable.
+  - Tech: rank correlation with age −0.44.
+  - Filtered science/math: −0.22 overall, −0.47 for Shorts.
+  - Ranks partly reflect age; each package's `COHORT_SUMMARY.md` has a per-rank age check.
+- **"Shorts" means duration under 180 s,** not YouTube's official Shorts flag (the API does not provide it). In science/math most "Shorts" are short regular uploads (median 104–134 s), because the collector skipped real Shorts.
+- **Weak topic separation everywhere** (silhouette below 0.15 in every run). Several topics are flagged as mixed.
+  - **Filtered science/math topics are also unstable** (0.44 across restarts). Exact assignments can change on re-runs.
+- **Small groups.** Some topic/format cells have fewer than 10 videos (e.g. science/math Shorts), so their percentages are unreliable. The figures mark them with `*`.
+- **Off-topic content inside included channels** is not filtered video by video. Examples: 11 football videos in the tech Supabase run, and exam-prep batches in science/math topic 5.
+- **Language.** The embedding model is English-focused, so non-English titles may group by language.
+- **Selected cohorts.** Each cohort is a chosen list of about 130 channels, not a sample of all of YouTube.
+- **Re-run noise.** Re-running a model can change unselected k-evaluation values in the seventh significant digit (float32 arithmetic). Selected results and assignments are unchanged.

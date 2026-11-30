@@ -101,7 +101,11 @@ def make_export(folder, formats=("Shorts", "Long-form"), fingerprint="abc123"):
                                                 "selected": [False, True, False]})
     t["performance_k_evaluation.csv"] = pd.DataFrame(
         [{"k": k, "silhouette": 0.3, "video_format": fmt, "selected": k == 3} for fmt in formats for k in (2, 3, 4)])
-    t["stability.csv"] = pd.DataFrame({"model": ["topics"], "video_format": ["All"], "k": [3]})
+    t["stability.csv"] = pd.DataFrame(
+        [{"model": "topics", "video_format": "All", "k": 3, "seed_ari_mean": 0.9, "seed_ari_min": 0.8,
+          "subsample_ari_mean": 0.85, "subsample_ari_min": 0.7}]
+        + [{"model": "performance", "video_format": fmt, "k": 3, "seed_ari_mean": 1.0, "seed_ari_min": 1.0,
+            "subsample_ari_mean": 0.95, "subsample_ari_min": 0.9} for fmt in formats])
     t["feature_correlations.csv"] = pd.DataFrame(
         [{"feature_a": a, "feature_b": b, "spearman": 1.0 if a == b else 0.5, "video_format": "All"}
          for a in feats for b in feats])
@@ -111,5 +115,15 @@ def make_export(folder, formats=("Shorts", "Long-form"), fingerprint="abc123"):
         _conform(name, df).to_csv(folder / name, index=False)
     (folder / "figures").mkdir(exist_ok=True)
     (folder / "figures" / "example.png").write_bytes(b"\x89PNG\r\n")
-    (folder / "run_manifest.json").write_text(json.dumps({"topics": {"fingerprint": fingerprint}}))
+    manifest = {
+        "run_name": folder.name, "cohort": "test_cohort",
+        "data_quality": {"input_rows": len(videos) + 5, "clean_rows": len(videos)},
+        "topics": {"k": 3, "selection": "fixed in config", "fingerprint": fingerprint,
+                   "semantic_viz_pca_explained_variance": [0.05, 0.03]},
+        "performance": {fmt: {"status": "fit", "videos": int((videos["video_format"] == fmt).sum()), "k": 3,
+                              "best_silhouette_k": 3, "pca_total_explained_variance": 0.9} for fmt in formats},
+        "config": {"input": {"kind": "video_csv", "path": "data/raw/test.csv"},
+                   "filters": {"published_start": None, "published_end": None, "shorts_max_seconds": 180}},
+    }
+    (folder / "run_manifest.json").write_text(json.dumps(manifest))
     return folder
