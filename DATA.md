@@ -213,6 +213,24 @@ python scripts/collect_science_math_daily.py
 filename to the `COLLECTORS` list in `scripts/run_daily_collectors.py`. List
 order determines execution order. The daily command stays the same.
 
+### Export the Supabase tables locally (read-only)
+
+The modeling pipeline can work from a local copy of the six Supabase tables
+instead of a live connection. From the repository root:
+
+```bash
+python -m pip install "psycopg[binary]" python-dotenv
+python -m modeling.export_supabase_tables --out data/raw/supabase/YYYY-MM-DD
+```
+
+The export reads `DATABASE_URL` from the same `.env` as the collectors and never
+prints it. It runs in a single read-only transaction, so it cannot change the
+database, and every table comes from the same moment. It writes one CSV per
+table plus `export_manifest.json` with row counts, and checks each CSV against
+the database count. The output stays under the git-ignored `data/raw/`. See
+[`modeling/README.md`](modeling/README.md) for how the modeling configurations
+use this export.
+
 ### Run all dataset importers
 
 From the repository root, install the current dependencies and run the main

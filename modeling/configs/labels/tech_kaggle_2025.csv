@@ -1,0 +1,12 @@
+fingerprint,topic_cluster,manual_label,quality_flag,review_note
+314fbff35791,0,Ethical Hacking & Cybersecurity,,Approved 2026-11-30.
+314fbff35791,1,AI & AI Agents,,Approved 2026-11-30.
+314fbff35791,2,Mixed Technical Content,mixed,"Approved 2026-11-30. Catch-all: networking, industrial automation, security labs, coding videos, and unrelated items; lowest coherence (negative silhouette)."
+314fbff35791,3,Python Programming,,Approved 2026-11-30.
+314fbff35791,4,Software Careers & Tech Industry,,Approved 2026-11-30.
+314fbff35791,5,Gaming PCs & Hardware,,Approved 2026-11-30.
+314fbff35791,6,Mobile Devices & Gadget Reviews,,Approved 2026-11-30.
+314fbff35791,7,Data Science & Programming (Mixed),mixed;off_topic_content,"Approved 2026-11-30. Data science, SQL/LeetCode, and Java DSA tutorials, plus 9 off-topic high-school football videos (channel 'Georgia Web Development')."
+314fbff35791,8,Multilingual Tech Content,mixed;multilingual,"Approved 2026-11-30. Grouped by language (Hindi, Portuguese, Spanish, German, Telugu, Indonesian, Filipino) rather than subject."
+314fbff35791,9,AWS & Cloud Computing,,Approved 2026-11-30.
+314fbff35791,10,JavaScript & Web Development,,Approved 2026-11-30.

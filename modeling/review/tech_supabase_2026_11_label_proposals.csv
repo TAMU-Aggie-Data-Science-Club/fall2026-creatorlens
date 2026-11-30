@@ -1,0 +1,11 @@
+fingerprint,topic_cluster,recommended_label,flags,rationale
+5755e8d22d76,0,Mobile Devices & Gadget Reviews (mixed),mixed,"Mostly phone, tablet, wearable, and gadget reviews plus Android/Apple developer content, but coherence is negative (-0.019): business news and unrelated clips are mixed in."
+5755e8d22d76,1,"Mixed Software, IT & Careers",mixed,"Largest topic (350) and a catch-all (coherence -0.038): software engineering advice, IT help-desk and SOC roadmaps, coding courses, desk-setup shows, and industrial PLC tutorials."
+5755e8d22d76,2,Ethical Hacking & Cybersecurity,,"Coherent (0.129): ethical hacking courses, live hacking streams, Kali Linux tutorials, security news."
+5755e8d22d76,3,Gaming PCs & Hardware,,"Most coherent topic (0.431): gaming PC builds, GPUs/CPUs, coolers. Two PC-build channels supply about half of it, with many near-identical titles."
+5755e8d22d76,4,Tech Industry & Business News,,"Tech business news: Nvidia leadership and earnings, Anthropic IPO, cloud layoffs. 90 of 170 videos are from Bloomberg Tech (53%), so it largely reflects one news show. Low coherence (0.033)."
+5755e8d22d76,5,AI & AI Agents,,"Fairly coherent (0.195): AI agents, agentic AI conferences, AI engineering talks and podcasts."
+5755e8d22d76,6,Mixed Short-Form & Miscellaneous Content,mixed;off_topic_content,"Catch-all (coherence -0.044) grouped largely by format: '#substack #shorts' clips, numbered short series, non-English how-tos (Hindi, German), and 11 off-topic Georgia high-school football videos (channel 'Georgia Web Development')."
+5755e8d22d76,7,AWS & Cloud Computing,,"Coherent (0.184): AWS services, cloud architecture, certification. Amazon Web Services' own channel supplies 32%."
+5755e8d22d76,8,JavaScript & Web Development,,"Coherent: JavaScript, React, HTML/CSS, Node.js, and some Java backend tutorials (including Telugu-language tutorials)."
+5755e8d22d76,9,Python Programming,,"Coherent (0.177): Python tutorials, bootcamps, Talk Python episodes. One channel (Python Coding) supplies 28%."
