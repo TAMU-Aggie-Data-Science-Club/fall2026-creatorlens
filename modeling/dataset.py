@@ -107,6 +107,34 @@ def apply_channel_filter(raw: pd.DataFrame, table: pd.DataFrame):
     return raw[~mask].copy(), raw[mask].copy()
 
 
+def file_sha256(path) -> str:
+    import hashlib
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+def read_video_filter(path, expected_sha256=None) -> set:
+    """A reviewed video selection: a CSV with a unique video_id column. With ``expected_sha256`` the file
+    must be byte-identical to the frozen selection."""
+    if expected_sha256 and file_sha256(path) != expected_sha256:
+        raise ValueError(f"{Path(path).name} does not match its frozen checksum; the selection has changed")
+    table = pd.read_csv(path, dtype={"video_id": str})
+    if "video_id" not in table.columns:
+        raise ValueError(f"{Path(path).name} has no video_id column")
+    if not table["video_id"].is_unique:
+        raise ValueError(f"{Path(path).name} lists a video more than once")
+    return set(table["video_id"])
+
+
+def apply_video_filter(raw: pd.DataFrame, ids: set):
+    """Keep only the listed videos. Returns (kept, excluded_rows). Every listed id must be loaded, so a
+    selection made from a different export or snapshot fails loudly instead of shrinking silently."""
+    missing = ids - set(raw["video_id"].astype(str))
+    if missing:
+        raise ValueError(f"{len(missing)} selected videos are not in the loaded data: {sorted(missing)[:5]}")
+    mask = raw["video_id"].astype(str).isin(ids)
+    return raw[mask].copy(), raw[~mask].copy()
+
+
 def load_input(config) -> pd.DataFrame:
     """Load the configured input, then apply the reviewed channel filter if one is configured.
     The number of rows removed by the filter is kept in ``df.attrs['excluded_by_channel_filter']``."""
@@ -121,11 +149,18 @@ def load_input(config) -> pd.DataFrame:
     if spec.channel_filter_path:
         raw, excluded = apply_channel_filter(raw, read_channel_filter(config.resolve(spec.channel_filter_path)))
         excluded_n = len(excluded)
+    excluded_video_n = None
+    if spec.video_filter_path:
+        raw, excluded_v = apply_video_filter(raw, read_video_filter(config.resolve(spec.video_filter_path),
+                                                                    spec.video_filter_sha256))
+        excluded_video_n = len(excluded_v)
     if spec.max_videos and len(raw) > spec.max_videos:
         # Smoke tests only: a fixed sample, kept in the original row order.
         raw = raw.sample(spec.max_videos, random_state=0).sort_index()
     if excluded_n is not None:
         raw.attrs["excluded_by_channel_filter"] = excluded_n
+    if excluded_video_n is not None:
+        raw.attrs["excluded_by_video_filter"] = excluded_video_n
     return raw
 
 

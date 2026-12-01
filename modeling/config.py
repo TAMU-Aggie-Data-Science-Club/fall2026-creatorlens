@@ -25,6 +25,11 @@ class InputConfig:
     # Reviewed channel classification (channel_id, decision include/exclude, ...); see
     # modeling/configs/channel_filters/. Channels marked exclude are left out of the analysis.
     channel_filter_path: Optional[str] = None
+    # Reviewed video-level selection (CSV with a video_id column), e.g. a subject cohort written by
+    # `python -m modeling.subject_select`. Only listed videos are analysed; every listed id must be loaded.
+    video_filter_path: Optional[str] = None
+    # SHA-256 of that file as frozen (modeling/configs/subjects/selection_lock.json); loading fails if it differs.
+    video_filter_sha256: Optional[str] = None
     # SMOKE TESTS ONLY: keep a fixed random sample of this many loaded videos (never set for real runs).
     max_videos: Optional[int] = None
 

@@ -174,12 +174,16 @@ def run(config, embed_fn=None, log=print):
 
     raw = load_input(config)
     excluded_by_filter = raw.attrs.get("excluded_by_channel_filter")
+    excluded_by_video_filter = raw.attrs.get("excluded_by_video_filter")
     f = config.filters
     df, quality = clean(raw, f.published_start, f.published_end, min_age_days=f.min_age_days,
                         max_age_days=f.max_age_days, require_duration=f.require_duration)
     if excluded_by_filter is not None:
         quality = {"loaded_rows_before_channel_filter": len(raw) + excluded_by_filter,
                    "dropped_channel_filter": excluded_by_filter, **quality}
+    if excluded_by_video_filter is not None:
+        quality = {"loaded_rows_before_video_filter": len(raw) + excluded_by_video_filter,
+                   "dropped_video_filter": excluded_by_video_filter, **quality}
     if df.empty:
         raise ValueError("No videos left after cleaning; see the data quality counts")
     df = add_features(df, f.shorts_max_seconds, split_formats=f.split_formats)

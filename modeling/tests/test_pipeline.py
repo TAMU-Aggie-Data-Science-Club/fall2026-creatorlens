@@ -41,6 +41,29 @@ class PipelineTests(unittest.TestCase):
         manifest = pipeline.run(config, embed_fn=fake_embed, log=lambda *_: None)
         return config.run_dir, manifest
 
+    def test_video_filter_keeps_only_selected_videos(self):
+        with TemporaryDirectory() as tmp:
+            csv = Path(tmp) / "videos.csv"
+            vids = make_videos(n_per_topic=40)
+            vids.to_csv(csv, index=False)
+            ids = Path(tmp) / "selected.csv"
+            keep = vids["video_id"].iloc[::2]
+            pd.DataFrame({"video_id": keep}).to_csv(ids, index=False)
+            data = config_dict(csv, Path(tmp) / "out")
+            data["input"]["video_filter_path"] = str(ids)
+            manifest = pipeline.run(cfg.from_dict(data), embed_fn=fake_embed, log=lambda *_: None)
+            out = pd.read_csv(Path(tmp) / "out" / "synthetic" / "videos.csv", dtype={"video_id": str})
+            self.assertTrue(set(out["video_id"]) <= set(keep.astype(str)))
+            self.assertEqual(manifest["data_quality"]["dropped_video_filter"], len(vids) - len(keep))
+
+    def test_video_filter_refuses_unknown_ids(self):
+        from modeling import dataset
+        raw = pd.DataFrame({"video_id": ["a", "b"]})
+        kept, dropped = dataset.apply_video_filter(raw, {"a"})
+        self.assertEqual((len(kept), len(dropped)), (1, 1))
+        with self.assertRaises(ValueError):
+            dataset.apply_video_filter(raw, {"a", "zzz"})
+
     def test_genre_mapping_applied_on_rerun(self):
         with TemporaryDirectory() as tmp:
             out, manifest = self.run_synthetic(tmp)
