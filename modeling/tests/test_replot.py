@@ -35,6 +35,23 @@ class ReplotTests(unittest.TestCase):
                 self.assertIn("test_cohort", html)
             self.assertEqual(plots._FOOTER, "")  # context is reset after rendering
 
+    def test_drawing_cap_samples_but_keeps_counts(self):
+        import json
+        from modeling import plots
+
+        with TemporaryDirectory() as tmp:
+            run = make_export(Path(tmp) / "run")
+            v = __import__("pandas").read_csv(run / "videos.csv")
+            drawn = plots.sample_for_drawing(v, 10, by="performance_rank")
+            self.assertLessEqual(len(drawn), 13)                       # about the cap, every rank kept
+            self.assertEqual(set(drawn["performance_rank"]), set(v["performance_rank"]))
+            m = json.loads((run / "run_manifest.json").read_text())
+            m["config"]["max_plot_points"] = 10
+            (run / "run_manifest.json").write_text(json.dumps(m))
+            from modeling import replot
+            replot.render_all(run, log=lambda *_: None)
+            self.assertTrue((run / "figures" / "semantic_map.png").exists())
+
     def test_cohort_without_shorts(self):
         from modeling import replot
 

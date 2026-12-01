@@ -25,8 +25,8 @@ One row per video. The main table for scatterplots, distributions, filters, and 
 | `title` | Video title as observed. | string | - | no | yes | yes |
 | `published_at` | When the video was published. | datetime | ISO 8601, UTC | no | yes | yes |
 | `observed_at` | When the counts were measured. Tech 2025 run: 2025-11-20 for every video. | datetime | ISO 8601, UTC | no | yes | yes |
-| `duration_sec` | Video length. | float | seconds | no | yes | yes |
-| `video_format` | `Shorts` if shorter than 180 seconds (configurable), otherwise `Long-form`. Based on length, not YouTube's own label. | string | `Shorts` / `Long-form` | no | yes | yes |
+| `duration_sec` | Video length. Empty when the source has no duration (general cohort). | float | seconds | yes | yes | yes |
+| `video_format` | `Shorts` if shorter than 180 seconds (configurable), otherwise `Long-form`. Based on length, not YouTube's own label. `All videos` when a cohort is not split by duration (e.g. the general cohort, where duration is mostly missing). | string | `Shorts` / `Long-form` / `All videos` | no | yes | yes |
 | `view_count` | Total views at `observed_at` (lifetime, cumulative). | integer | views | no | yes | yes |
 | `like_count` | Total likes at `observed_at`. | integer | likes | no | yes | yes |
 | `comment_count` | Total comments at `observed_at`. | integer | comments | no | yes | yes |
@@ -125,6 +125,24 @@ One row per topic: how much of it lands in performance rank 1, per format.
 | `shorts_rank1_count` | Shorts in rank 1. | float | videos | yes | yes | no |
 | `long_form_rank1_pct` | Share of the topic's long-form videos in rank 1. | float | % | yes | no | no |
 | `shorts_rank1_pct` | Share of the topic's Shorts in rank 1. | float | % | yes | no | no |
+| `all_videos_total` | Videos in the topic, for cohorts not split by format (optional column). | float | videos | yes | yes | no |
+| `all_videos_rank1_count` | Videos of the topic in rank 1, for unsplit cohorts (optional column). | float | videos | yes | yes | no |
+| `all_videos_rank1_pct` | Share of the topic in rank 1, for unsplit cohorts (optional column). | float | % | yes | no | no |
+
+## `comment_quality_by_topic.csv`
+
+Optional. Comments checked separately from the model: disabled comments may be stored as zero.
+
+| Column | Meaning | Type | Units | Null? | Cohorts? | Formats? |
+|---|---|---|---|---|---|---|
+| `video_format` | Format. | string | `Shorts` / `Long-form` / `All videos` | no | yes | yes |
+| `topic_cluster` | Topic ID. | integer | ID | no | no | yes |
+| `topic_label` | Topic display label. | string | - | no | no | yes |
+| `video_count` | Videos in this format and topic. | integer | videos | no | yes | yes |
+| `zero_comment_share` | Share of videos with zero comments. High values (e.g. children's content) usually mean comments were disabled, not that viewers didn't comment. | float | fraction 0-1 | no | no | yes |
+| `zero_like_share` | Share of videos with zero likes (may include hidden likes). | float | fraction 0-1 | no | no | yes |
+| `median_comment_rate_pct` | Median comment rate; unreliable where zero_comment_share is high. | float | % of views | no | no | yes |
+| `median_like_rate_pct` | Median like rate. | float | % of views | no | yes | yes |
 
 ## `performance_profiles.csv`
 
@@ -252,7 +270,7 @@ Label review sheet: one row per topic, with recommended labels awaiting approval
 | `auto_label` | Current automatic label. | string | - | no | no | yes |
 | `recommended_label` | Proposed descriptive label (not applied until approved). | string | - | yes | no | yes |
 | `review_status` | Approval state of the recommended label. | string | `awaiting_approval` / `approved` / `no_proposal` | no | yes | yes |
-| `flags` | `ambiguous`, `multilingual`, `off_topic_content`, `channel_dominated`, when they apply. | string | `;`-separated | yes | yes | yes |
+| `flags` | `ambiguous`, `mixed`, `multilingual`, `off_topic_content`, `channel_dominated`, `low_coherence` (negative coherence: titles fit other topics as well as their own), when they apply. | string | `;`-separated | yes | yes | yes |
 | `rationale` | Why the label is recommended and what the flags mean here. | string | - | yes | no | yes |
 | `top_terms` | Distinctive title terms. | string | comma-separated | no | no | yes |
 | `representative_title_1` | Most typical title. | string | - | yes | no | yes |

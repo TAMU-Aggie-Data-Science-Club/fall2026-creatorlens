@@ -97,6 +97,35 @@ class CohortAuditFilterTests(unittest.TestCase):
             self.assertIn("excluded by channel filter (news_politics)", why["UCc"])
 
 
+class GeneralStyleAuditTests(unittest.TestCase):
+    def test_anchored_window_no_split_and_quality_sections(self):
+        with TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            export = tmp / "export"
+            export.mkdir()
+            write_supabase_export(export)
+            v = pd.read_csv(export / "videos.csv")
+            v.loc[v["video_id"] == "ok2", "duration"] = None          # missing duration is kept
+            v.loc[v["video_id"] == "ok1", "title"] = "Como fazer um app para você"
+            v.to_csv(export / "videos.csv", index=False)
+            config = from_dict({
+                "run_name": "general_audit", "cohort_label": "sci", "output_dir": str(tmp / "out"),
+                "input": {"kind": "supabase_export", "path": str(export), "cohort_name": "sci",
+                          "snapshot_sources": ["youtube_api"], "snapshot_date": "2026-11-30"},
+                "filters": {"min_age_days": 7, "max_age_days": 730, "split_formats": False, "require_duration": False}})
+            exclusions, cov, checks = cohort_audit.run(config)
+            reasons = " ".join(exclusions["reason"])
+            self.assertIn("older than max age", reasons)              # the 2020 video, by its own observation
+            self.assertEqual(exclusions.loc[exclusions["stage"] == "modeled", "videos"].item(), 2)
+            self.assertEqual(set(checks["video_format"]), {"All", "All videos"})
+            allv = checks[checks["video_format"] == "All"].iloc[0]
+            self.assertAlmostEqual(allv["duration_known_share"], 0.5)
+            self.assertAlmostEqual(allv["likely_non_english_share"], 0.5)
+            report = (config.run_dir / "data_quality_report.md").read_text()
+            self.assertIn("No Shorts/long-form split", report)
+            self.assertIn("Multilingual titles and sampling", report)
+
+
 class CohortSummaryTests(unittest.TestCase):
     def test_summary_reports_unapproved_labels_and_age_check(self):
         with TemporaryDirectory() as tmp:

@@ -17,6 +17,7 @@ Everything is configured per cohort in `modeling/configs/*.json`. No paths, date
 | `tech_supabase_2026_11` | **Current tech run** | Supabase export, snapshot 2026-11-30; 2,055 videos | Final: 10 labels approved (3 mixed, 3 channel-dominated) |
 | `science_math_supabase_2026_11` | **Unfiltered science/math comparison** | Same export, all 130 registered channels; 1,825 videos | Kept only for comparison: about 39% of its videos are off-topic news |
 | `science_math_filtered_2026_11` | **Primary science/math run** | Same export, reviewed channel filter; 840 videos | Final: 8 labels approved (2 flagged mixed) |
+| `general_kaggle_2025_10` | **General cohort (in preparation)** | Kaggle snapshot, 2025-10-21; 124,324 eligible videos | Pipeline prepared and smoke-tested; not yet trained. License not yet verified. |
 
 The two tech runs are separate models on different snapshots: their topic numbers and labels do not correspond. Use the filtered run, not the unfiltered one, for science/math results.
 
@@ -65,6 +66,7 @@ The Plotly tests in `test_interactive.py` are skipped when plotly is not install
 | `tech_supabase_2026_11.json` | Export `data/raw/supabase/2026-11-30`, tech cohort: API snapshots from exactly 2026-11-30, published 2024-11-30 to 2026-11-23 | Current tech run. Topic k automatic (10), performance k = 4. |
 | `science_math_supabase_2026_11.json` | Same export and selection rule, science/math cohort, all registered channels | Unfiltered comparison only. |
 | `science_math_filtered_2026_11.json` | Same as above plus `input.channel_filter_path` = `modeling/configs/channel_filters/science_math_channels_2026_11.csv` | Primary science/math run. Topic k fixed at 8, performance k = 3 (see results). |
+| `general_kaggle_2025_10.json` | Export `data/raw/supabase/2026-11-30`, cohort `youtube_general_videos`, Kaggle observation of 2025-10-21 only, 7–730 days old at observation, no format split | **Prepared, not yet run** (see "General cohort" below) |
 
 ### Channel filter (science/math)
 
@@ -372,6 +374,50 @@ Same snapshot, window, and minimum age as the other Supabase runs, plus the revi
 - **Shorts alternative.** For Shorts, k = 2 would be more stable but less informative.
 - **Age.** The engaged-niche groups are much older (median 144–152 days, against 31–47 for the other groups). Views per day falls with age (rank correlation −0.22 overall, −0.47 for Shorts).
 - **Example association (not causation):** in long-form, spaceflight (73%) and physics & cosmology (66%) are most often in the highest-reach group; health podcasts (44%) least often.
+
+## General cohort (`youtube_general_videos`): provenance and run plan
+
+**Status: pipeline prepared, not yet trained.** The config is `modeling/configs/general_kaggle_2025_10.json`. Use of this dataset for CreatorLens was confirmed by the project PM on 2026-11-30.
+
+### Provenance
+
+| Item | What is known (from the offline export `data/raw/supabase/2026-11-30/`) |
+|---|---|
+| Cohort | `youtube_general_videos`: 15,863 registered channels, 158,311 videos |
+| Source label | `kaggle:xtitanixx/youtube-videos` (as recorded in `video_snapshots.source`); 155,669 snapshot rows |
+| Observation date | 2025-10-21, stored as a date only (no scrape time; the raw scrape timestamp is empty) |
+| Collection design | Most channels have exactly 10 videos (82% of eligible channels), mostly recent uploads: a channel's oldest video is typically about 3 months old. This favors young videos. |
+| Fields present | Title, publication time, channel name, views, likes, comments |
+| Fields missing | Duration for 96% of videos; category, tags, and video descriptions do not exist; channel descriptions for 98% of channels |
+| **License** | **Not verified.** No license or terms of use are recorded in this repository. The source's terms (and whether redistribution of derived data is allowed) still need to be checked on the dataset's page before anything derived from it is published. |
+| Other sources in this cohort, not used | 2026 API tracking of 296 general-only channels, observed only 2026-11-15 to 2026-11-20, which is undocumented; `youtube_api` and `youtube_api:science_math` snapshots of 61 channels shared with tech and science/math; and an undocumented channel-level source `yasue:youtube_learning_channels` (2026-10-01). |
+
+`DATA.md` (a shared file) does not list this source yet. Adding a source-register row there is proposed separately.
+
+### How the general run differs
+
+| Setting | Value | Why |
+|---|---|---|
+| Snapshot | `kaggle:xtitanixx/youtube-videos` on 2025-10-21 only | One consistent observation; the partial 2026 tracking is excluded |
+| Age window | `filters.min_age_days` = 7, `filters.max_age_days` = 730, measured from each video's own observation | Same two-year, at-least-7-days rule as the other cohorts, re-anchored because this snapshot is a year older |
+| Format | `filters.split_formats` = false, `filters.require_duration` = false | Duration is known for about 1% of eligible videos, so every video is in the single format `All videos` |
+| Performance features | `log_views`, `log_likes`, `like_rate`, `log_views_per_day` | Views and likes are the primary metrics. Comments are reported separately in `comment_quality_by_topic.csv` because disabled comments are stored as zero (about 80% of children's titles have zero comments vs. 15% overall). |
+| Topics | `k` = `auto` over 10–30, minimum topic size 200 | Broad genres are explored from titles; there are no predefined categories. The final k is chosen by stability and interpretability review, as for science/math. |
+| Silhouette and coherence | Computed on a 20,000-video sample | Full computation is quadratic (124k videos) |
+| Scatter figures | `max_plot_points` = 20,000 | Semantic map, 3D PNG, and interactive HTML are drawn from a stratified sample and say so. All statistics use every video. |
+
+**Uncertain content stays identifiable.** The label review automatically flags these, and reviewed labels can add `mixed` or `off_topic_content`:
+- `low_coherence`: topics whose titles fit other topics about as well as their own;
+- `multilingual`: topics with at least 30% non-English titles;
+- `channel_dominated`: topics where one channel supplies at least 30% of the videos.
+
+The audit (`cohort_audit`) reports the share of non-English titles, `#shorts` titles, duration coverage, videos per channel, and the children's-content zero-comment check.
+
+**Not comparable with tech or science/math.** General was observed a year earlier, is sampled as recent uploads, and has no format split. Its views per day, ranks, and topics must not be compared directly with the other cohorts.
+
+### Smoke testing
+
+`input.max_videos` keeps a fixed random sample of the loaded videos. It is for smoke tests only and is never set in a real config.
 
 ## Limitations
 

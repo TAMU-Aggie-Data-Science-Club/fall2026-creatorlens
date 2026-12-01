@@ -117,13 +117,20 @@ def load_input(config) -> pd.DataFrame:
     else:
         raw = load_supabase_export(path, spec.cohort_name, spec.snapshot_sources, spec.as_of_date,
                                    spec.snapshot_date)
+    excluded_n = None
     if spec.channel_filter_path:
         raw, excluded = apply_channel_filter(raw, read_channel_filter(config.resolve(spec.channel_filter_path)))
-        raw.attrs["excluded_by_channel_filter"] = len(excluded)
+        excluded_n = len(excluded)
+    if spec.max_videos and len(raw) > spec.max_videos:
+        # Smoke tests only: a fixed sample, kept in the original row order.
+        raw = raw.sample(spec.max_videos, random_state=0).sort_index()
+    if excluded_n is not None:
+        raw.attrs["excluded_by_channel_filter"] = excluded_n
     return raw
 
 
-def clean(raw: pd.DataFrame, published_start=None, published_end=None):
+def clean(raw: pd.DataFrame, published_start=None, published_end=None, min_age_days=None,
+          max_age_days=None, require_duration=True):
     """Validate and clean schema rows. Returns (clean_df, quality_report).
 
     Nothing is dropped silently: every exclusion is counted in the report.
@@ -145,7 +152,9 @@ def clean(raw: pd.DataFrame, published_start=None, published_end=None):
         report[f"dropped_{reason}"] = int(mask.sum())
         df = df[~mask]
 
-    drop(df[REQUIRED_TEXT].isna().any(axis=1) | (df["title"] == ""), "missing_id_title_or_duration")
+    required = REQUIRED_TEXT if require_duration else [c for c in REQUIRED_TEXT if c != "duration"]
+    reason = "missing_id_title_or_duration" if require_duration else "missing_id_or_title"
+    drop(df[required].isna().any(axis=1) | (df["title"] == ""), reason)
     drop(df["published_at"].isna() | df["observed_at"].isna(), "invalid_timestamp")
 
     # Keep the most recent observation of each video, preserving input row order
@@ -155,7 +164,10 @@ def clean(raw: pd.DataFrame, published_start=None, published_end=None):
     df = df.loc[keep.sort_values()]
     report["dropped_duplicate_video_id"] = int(before - len(df))
 
-    drop(df["duration_sec"].isna() | (df["duration_sec"] <= 0), "invalid_or_zero_duration")
+    if require_duration:
+        drop(df["duration_sec"].isna() | (df["duration_sec"] <= 0), "invalid_or_zero_duration")
+    else:
+        report["duration_missing_kept"] = int(df["duration_sec"].isna().sum())
     drop(df["view_count"].isna(), "missing_views")
     drop(df["view_count"] <= 0, "zero_views")
     drop(df["like_count"].isna() | df["comment_count"].isna(), "hidden_likes_or_comments")
@@ -167,6 +179,14 @@ def clean(raw: pd.DataFrame, published_start=None, published_end=None):
         # The end date is inclusive of the whole day.
         end = pd.Timestamp(published_end, tz="UTC") + pd.Timedelta(days=1)
         drop(df["published_at"] >= end, "after_published_end")
+
+    if min_age_days is not None or max_age_days is not None:
+        age = (df["observed_at"] - df["published_at"]).dt.total_seconds() / 86400
+        if min_age_days is not None:
+            drop(age < min_age_days, "younger_than_min_age")
+            age = age[df.index]
+        if max_age_days is not None:
+            drop(age > max_age_days, "older_than_max_age")
 
     report["flagged_likes_exceed_views"] = int((df["like_count"] > df["view_count"]).sum())
     report["flagged_comments_exceed_views"] = int((df["comment_count"] > df["view_count"]).sum())

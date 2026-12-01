@@ -12,9 +12,10 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
+import pandas as pd  # noqa: E402
 from matplotlib.colors import LinearSegmentedColormap  # noqa: E402
 
-from .features import FEATURE_LABELS, PERFORMANCE_FEATURES  # noqa: E402
+from .features import FEATURE_LABELS, FORMATS, PERFORMANCE_FEATURES  # noqa: E402
 
 # Validated categorical order (fixed, never cycled); topics past eight fold into "Other".
 CATEGORICAL = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"]
@@ -54,6 +55,18 @@ def _save(fig, path):
 def _short(text, n=28):
     text = str(text)
     return text if len(text) <= n else text[: n - 1] + "…"
+
+
+def sample_for_drawing(df, max_points, by=None, seed=0):
+    """Rows to draw when a run is too large to plot every point. Stratified by ``by`` (so small
+    groups stay visible), deterministic, and only used for drawing; statistics use all rows."""
+    if not max_points or len(df) <= max_points:
+        return df
+    if by is None:
+        return df.sample(max_points, random_state=seed)
+    share = max_points / len(df)
+    parts = [g.sample(max(1, min(len(g), int(round(len(g) * share)))), random_state=seed) for _, g in df.groupby(by)]
+    return pd.concat(parts)
 
 
 def _wrap(text, width=24):
@@ -97,14 +110,20 @@ def heatmap(matrix, row_labels, col_labels, title, path, cmap, vmin, vmax, fmt, 
     _save(fig, path)
 
 
-def performance_profile(profile, video_format, path):
-    """How each performance group differs from all videos of the same format in this cohort."""
+def performance_profile(profile, video_format, path, model_features=None):
+    """How each performance group differs from all videos of the same format in this cohort.
+    Features the model did not use (``model_features``) are shown for context and marked."""
     z = profile[[f"z_{f}" for f in PERFORMANCE_FEATURES]].to_numpy()
     rows = [f"Rank {r} · {d.split(' (')[0]} (n={n})" for r, d, n in
             zip(profile["performance_rank"], profile["description"], profile["video_count"])]
     limit = max(1.5, float(np.nanmax(np.abs(z))))
-    heatmap(z, rows, [FEATURE_LABELS[f] for f in PERFORMANCE_FEATURES],
-            f"{video_format}: how each performance group differs from all {video_format} videos in this cohort",
+    used = model_features or PERFORMANCE_FEATURES
+    cols = [FEATURE_LABELS[f] + ("" if f in used else "\n(not in model)") for f in PERFORMANCE_FEATURES]
+    scope = "all videos" if video_format == "All videos" else f"all {video_format} videos"
+    title = f"{video_format}: how each performance group differs from {scope} in this cohort"
+    if set(used) != set(PERFORMANCE_FEATURES):
+        title += "\nfeatures marked 'not in model' are shown for context only"
+    heatmap(z, rows, cols, title,
             path, DIVERGING, -limit, limit, "{:+.2f}", "Group median vs. format mean\n(standard deviations)")
 
 
@@ -140,12 +159,14 @@ def _topic_colors(summary):
     return {c: (CATEGORICAL[i] if i < len(CATEGORICAL) else OTHER) for i, c in enumerate(order)}
 
 
-def semantic_map(videos, summary, variance, path):
+def semantic_map(videos, summary, variance, path, max_points=None):
     colors = _topic_colors(summary)
     labels = dict(zip(summary["topic_cluster"], summary["topic_label"]))
-    formats = [f for f in ["Shorts", "Long-form"] if f in set(videos["video_format"])]
-    fig, axes = plt.subplots(1, len(formats), figsize=(7.5 * len(formats), 6.5), squeeze=False,
-                             sharex=True, sharey=True)
+    formats = [f for f in FORMATS if f in set(videos["video_format"])]
+    fig, axes = plt.subplots(1, len(formats), figsize=(7.5 * len(formats) + (2 if len(formats) == 1 else 0), 6.5),
+                             squeeze=False, sharex=True, sharey=True)
+    full_counts = videos["video_format"].value_counts()
+    videos = sample_for_drawing(videos, max_points, by="topic_cluster")
     reach = videos["log_views_per_day"]
     span = max(reach.max() - reach.min(), 1e-9)
     for ax, fmt in zip(axes[0], formats):
@@ -153,7 +174,8 @@ def semantic_map(videos, summary, variance, path):
         sizes = 10 + 120 * (sub["log_views_per_day"] - reach.min()) / span
         ax.scatter(sub["semantic_viz_x"], sub["semantic_viz_y"], s=sizes,
                    c=sub["topic_cluster"].map(colors), alpha=0.6, edgecolors="#ffffff", linewidths=0.5)
-        ax.set(title=f"{fmt} ({len(sub)} videos)", xlabel=f"Semantic PC1 ({variance[0]:.1%} of variance)")
+        shown = "" if len(sub) == full_counts[fmt] else f"; {len(sub):,} shown, stratified sample"
+        ax.set(title=f"{fmt} ({full_counts[fmt]:,} videos{shown})", xlabel=f"Semantic PC1 ({variance[0]:.1%} of variance)")
         ax.grid(color="#eeeeee")
     axes[0][0].set_ylabel(f"Semantic PC2 ({variance[1]:.1%} of variance)")
     seen, handles = set(), []
@@ -175,7 +197,7 @@ def semantic_map(videos, summary, variance, path):
 def _metric_by_topic(videos, column, xlabel, title, path, log_scale):
     """Box plot of one per-video metric for each topic, one panel per format, with the number of
     videos behind each box. Topics are ordered by their overall median so panels share one order."""
-    formats = [f for f in ["Shorts", "Long-form"] if f in set(videos["video_format"])]
+    formats = [f for f in FORMATS if f in set(videos["video_format"])]
     order = videos.groupby("topic_label")[column].median().sort_values(ascending=False).index
     # Shared x-axis so the two formats can be compared directly.
     fig, axes = plt.subplots(1, len(formats), figsize=(8 * len(formats), 0.5 * len(order) + 2.2),
@@ -220,7 +242,7 @@ def like_rate_by_topic(videos, path):
 def highest_reach_by_topic(highest, path):
     """Share of each topic's videos in performance rank 1, Shorts vs. long-form (grouped bars).
     Built from highest_reach_by_topic.csv; each bar is labeled with its percentage and topic size."""
-    formats = [f for f in ["Shorts", "Long-form"] if f"{_tag(f)}_rank1_pct" in highest]
+    formats = [f for f in FORMATS if f"{_tag(f)}_rank1_pct" in highest and highest[f"{_tag(f)}_rank1_pct"].notna().any()]
     data = highest.sort_values(f"{_tag(formats[0])}_rank1_pct", ascending=False, na_position="last")
     x = np.arange(len(data))
     width = 0.8 / len(formats)
@@ -253,37 +275,40 @@ def highest_reach_by_topic(highest, path):
 
 
 def _tag(video_format):
-    return video_format.lower().replace("-", "_")
+    return video_format.lower().replace("-", "_").replace(" ", "_")
 
 
 # Ordinal ramp for performance rank: rank 1 darkest; lightest step still clears contrast on white.
 RANK_COLORS = ["#0f4a96", "#2370cd", "#519ced", "#84b9f3", "#b6d5f8", "#cce3fd"]
 
 
-def performance_3d(videos, profiles, video_format, path, variance=None):
+def performance_3d(videos, profiles, video_format, path, variance=None, max_points=None):
     """Static 3D view of the fitted performance model for one format.
 
     Uses the stored perf_pc1..3 coordinates (the PCA the model was fit on; nothing is refit).
     Group centers are the per-group means in that space, which is what K-means converged to.
     ``variance`` (three explained-variance ratios) labels the axes when given.
     """
-    sub = videos[(videos["video_format"] == video_format) & videos["performance_rank"].notna()]
+    full = videos[(videos["video_format"] == video_format) & videos["performance_rank"].notna()]
+    sub = sample_for_drawing(full, max_points, by="performance_rank")
     prof = profiles[profiles["video_format"] == video_format]
     fig = plt.figure(figsize=(9, 7.8))
     ax = fig.add_subplot(111, projection="3d")
     for rank in sorted(sub["performance_rank"].unique()):
         group = sub[sub["performance_rank"] == rank]
+        n_full = int((full["performance_rank"] == rank).sum())
         color = RANK_COLORS[min(int(rank) - 1, len(RANK_COLORS) - 1)]
         desc = prof.loc[prof["performance_rank"] == rank, "description"]
         name = desc.iloc[0].split(" (")[0] if len(desc) else ""
         ax.scatter(group["perf_pc1"], group["perf_pc2"], group["perf_pc3"], s=14, alpha=0.7,
-                   color=color, edgecolors="none", label=f"Rank {int(rank)} · {name} (n={len(group)})")
-        c = group[["perf_pc1", "perf_pc2", "perf_pc3"]].mean()
+                   color=color, edgecolors="none", label=f"Rank {int(rank)} · {name} (n={n_full:,})")
+        c = full.loc[full["performance_rank"] == rank, ["perf_pc1", "perf_pc2", "perf_pc3"]].mean()
         ax.scatter(*c, marker="X", s=160, color=color, edgecolors=INK, linewidths=1)
     names = [f"perf PC{i + 1}" + (f" ({variance[i]:.0%})" if variance is not None else "") for i in range(3)]
     ax.set(xlabel=names[0], ylabel=names[1], zlabel=names[2])
     kept = f"; axes keep {sum(variance):.0%} of the variance" if variance is not None else ""
+    shown = "" if len(sub) == len(full) else f"; {len(sub):,} of {len(full):,} videos drawn (stratified sample)"
     ax.set_title(f"{video_format}: performance groups in the model's PCA space\n"
-                 f"(X = group center{kept}; axis meaning in performance_pca_loadings.csv)")
+                 f"(X = group center{kept}; axis meaning in performance_pca_loadings.csv{shown})")
     ax.legend(loc="upper left", frameon=False, fontsize=8)
     _save(fig, path)

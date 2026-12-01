@@ -69,6 +69,8 @@ def build(run_dir: Path, proposals_path=None):
             found.append("multilingual")
         if row["top_channel_share"] >= CHANNEL_DOMINANCE_THRESHOLD and "channel_dominated" not in found:
             found.append("channel_dominated")
+        if row["mean_silhouette"] < 0 and "low_coherence" not in found:
+            found.append("low_coherence")
         return ";".join(found) if found else pd.NA
 
     review["flags"] = review.apply(flags, axis=1)
@@ -100,6 +102,7 @@ def markdown(review, fingerprint, warnings):
         "- `multilingual`: at least 30% of the titles look non-English.",
         "- `off_topic_content`: contains videos outside the cohort's subject.",
         "- `channel_dominated`: one channel supplies at least 30% of the topic.",
+        "- `low_coherence`: negative coherence; its titles fit other topics about as well as their own (uncertain topic).",
         "",
     ]
     lines += [f"> Warning: {w}" for w in warnings]

@@ -26,10 +26,23 @@ def available() -> bool:
     return True
 
 
-def write_3d(videos: pd.DataFrame, out_dir: Path, variance: pd.DataFrame = None) -> list:
+FORMATS = ["Shorts", "Long-form", "All videos"]
+
+
+def _sample(df, max_points, seed=0):
+    """Stratified by performance rank, deterministic; drawing only (keeps the HTML small)."""
+    if not max_points or len(df) <= max_points:
+        return df
+    share = max_points / len(df)
+    return pd.concat(g.sample(max(1, min(len(g), int(round(len(g) * share)))), random_state=seed)
+                     for _, g in df.groupby("performance_rank"))
+
+
+def write_3d(videos: pd.DataFrame, out_dir: Path, variance: pd.DataFrame = None, max_points=None) -> list:
     """One HTML file per fitted format. Returns the written paths.
 
     ``variance`` (performance_pca_variance.csv) adds explained variance to the axis titles.
+    ``max_points`` draws a stratified sample of at most that many videos per format.
     """
     import plotly.express as px
 
@@ -40,10 +53,11 @@ def write_3d(videos: pd.DataFrame, out_dir: Path, variance: pd.DataFrame = None)
     if "topic_label_source" in videos:
         labels_state = ("reviewed topic labels" if (videos["topic_label_source"] == "manual_review").all()
                         else "AUTOMATIC topic labels (not reviewed)")
-    for fmt in ["Shorts", "Long-form"]:
-        sub = videos[(videos["video_format"] == fmt) & videos["performance_rank"].notna()].copy()
-        if sub.empty:
+    for fmt in FORMATS:
+        full = videos[(videos["video_format"] == fmt) & videos["performance_rank"].notna()]
+        if full.empty:
             continue
+        sub = _sample(full, max_points).copy()
         sub["rank_label"] = ("Rank " + sub["performance_rank"].astype(int).astype(str) + " · "
                              + sub["performance_description"].str.split(" \\(").str[0])
         order = sorted(sub["rank_label"].unique())
@@ -56,12 +70,13 @@ def write_3d(videos: pd.DataFrame, out_dir: Path, variance: pd.DataFrame = None)
             category_orders={"rank_label": order},
             color_discrete_sequence=RANK_COLORS[: len(order)],
             hover_data={c: True for c in HOVER if c in sub}, opacity=0.75,
-            title=(f"{fmt}: performance groups in the model's PCA space ({len(sub)} videos)"
-                   f"<br><sup>cohort {cohort} · {labels_state} · axis meaning in performance_pca_loadings.csv</sup>"),
+            title=(f"{fmt}: performance groups in the model's PCA space ({len(full):,} videos"
+                   + (f"; {len(sub):,} drawn, stratified sample)" if len(sub) < len(full) else ")")
+                   + f"<br><sup>cohort {cohort} · {labels_state} · axis meaning in performance_pca_loadings.csv</sup>"),
             labels={**axis, "rank_label": "Performance group"},
         )
         fig.update_traces(marker={"size": 3})
-        path = out_dir / f"performance_3d_{fmt.lower().replace('-', '_')}.html"
+        path = out_dir / f"performance_3d_{fmt.lower().replace('-', '_').replace(' ', '_')}.html"
         fig.write_html(path, include_plotlyjs="cdn")
         written.append(path)
     return written
@@ -75,7 +90,12 @@ def main(argv=None):
     videos = pd.read_csv(run_dir / "videos.csv", dtype={"video_id": str})
     variance_path = run_dir / "performance_pca_variance.csv"
     variance = pd.read_csv(variance_path) if variance_path.exists() else None
-    for path in write_3d(videos, run_dir / "figures", variance=variance):
+    manifest = run_dir / "run_manifest.json"
+    max_points = None
+    if manifest.exists():
+        import json
+        max_points = json.loads(manifest.read_text()).get("config", {}).get("max_plot_points")
+    for path in write_3d(videos, run_dir / "figures", variance=variance, max_points=max_points):
         print(f"wrote {path}")
 
 

@@ -5,6 +5,7 @@
 Writes into the run folder:
 - exclusions.csv        every step from registered videos to modeled videos, with counts and reasons;
 - channel_coverage.csv  per registered channel: videos at each step and why it is not modeled (if not);
+- feature_checks.csv     per-format checks (zero counts, age, duration, multilingual titles, sampling);
 - data_quality_report.md a readable summary, including feature checks and the Shorts caveat.
 """
 
@@ -16,8 +17,10 @@ import pandas as pd
 from .config import load_config
 from .dataset import apply_channel_filter, clean, load_supabase_export, read_channel_filter
 from .features import add_features
+from .label_review import looks_non_english
 
-API_PREFIX = "youtube_api"
+# Heuristic for children's content, used only to show how disabled comments appear as zeros.
+KIDS_PATTERN = r"\bkids?\b|nursery|rhymes|cartoon|toddler|cocomelon|baby shark"
 
 
 def _read(folder, name):
@@ -40,11 +43,12 @@ def audit(config):
     allowed = snaps if not spec.snapshot_sources else snaps[snaps["source"].isin(spec.snapshot_sources)]
     on_date = set(allowed.loc[allowed["collection_date"] == spec.snapshot_date, "video_id"]) if spec.snapshot_date \
         else set(allowed["video_id"])
-    api_ids = set(snaps.loc[snaps["source"].str.startswith(API_PREFIX), "video_id"])
-    no_api = set(videos["video_id"]) - api_ids
-    api_not_on_date = (api_ids & set(videos["video_id"])) - on_date
-    non_api_sources = (snaps[snaps["video_id"].isin(no_api)].groupby("video_id")["source"]
-                       .agg(lambda s: "+".join(sorted(set(s)))).value_counts())
+    # Videos never observed in the selected sources, and videos observed there but not on the snapshot date.
+    in_sources = set(allowed["video_id"])
+    not_in_sources = set(videos["video_id"]) - in_sources
+    in_sources_not_on_date = (in_sources & set(videos["video_id"])) - on_date
+    other_sources = (snaps[snaps["video_id"].isin(not_in_sources)].groupby("video_id")["source"]
+                     .agg(lambda s: "+".join(sorted(set(s)))).value_counts())
 
     raw = load_supabase_export(folder, spec.cohort_name, spec.snapshot_sources, spec.as_of_date, spec.snapshot_date)
     loaded = raw
@@ -52,15 +56,16 @@ def audit(config):
     if spec.channel_filter_path:
         filter_table = read_channel_filter(config.resolve(spec.channel_filter_path))
         raw, filtered_out = apply_channel_filter(raw, filter_table)
-    modeled, quality = clean(raw, filt.published_start, filt.published_end)
-    modeled = add_features(modeled, filt.shorts_max_seconds)
+    modeled, quality = clean(raw, filt.published_start, filt.published_end, min_age_days=filt.min_age_days,
+                             max_age_days=filt.max_age_days, require_duration=filt.require_duration)
+    modeled = add_features(modeled, filt.shorts_max_seconds, split_formats=filt.split_formats)
 
     steps = [("registered", "videos table rows for the cohort's channels", len(videos))]
-    for src, n in non_api_sources.items():
-        steps.append(("excluded", f"no November API snapshot; only observed in {src}", -int(n)))
-    if api_not_on_date:
-        steps.append(("excluded", f"API-tracked but no snapshot on {spec.snapshot_date} (unavailable or removed)",
-                      -len(api_not_on_date)))
+    for src, n in other_sources.items():
+        steps.append(("excluded", f"not observed in the selected source(s); only observed in {src}", -int(n)))
+    if in_sources_not_on_date:
+        steps.append(("excluded", f"in the selected source(s) but no snapshot on {spec.snapshot_date} "
+                                  "(unavailable, removed, or tracked on other days)", -len(in_sources_not_on_date)))
     steps.append(("selected", f"one snapshot per video on {spec.snapshot_date}", len(loaded)))
     if filter_table is not None:
         cats = filter_table.set_index("channel_id").get("category")
@@ -83,10 +88,15 @@ def audit(config):
     cov["with_snapshot_on_date"] = cov["channel_id"].map(per_channel(on_date)).fillna(0).astype(int)
     window = loaded.copy()
     window["_pub"] = pd.to_datetime(window["published_at"], utc=True, format="mixed")
+    window["_age"] = (pd.to_datetime(window["observed_at"], utc=True, format="mixed") - window["_pub"]).dt.total_seconds() / 86400
     if filt.published_start:
         window = window[window["_pub"] >= pd.Timestamp(filt.published_start, tz="UTC")]
     if filt.published_end:
         window = window[window["_pub"] < pd.Timestamp(filt.published_end, tz="UTC") + pd.Timedelta(days=1)]
+    if filt.min_age_days is not None:
+        window = window[window["_age"] >= filt.min_age_days]
+    if filt.max_age_days is not None:
+        window = window[window["_age"] <= filt.max_age_days]
     cov["in_publication_window"] = cov["channel_id"].map(window.groupby("channel_id").size()).fillna(0).astype(int)
     cov["modeled_videos"] = cov["channel_id"].map(modeled.groupby("channel_id").size()).fillna(0).astype(int)
     cov["modeled_shorts"] = cov["channel_id"].map(
@@ -119,15 +129,24 @@ def audit(config):
 def feature_checks(df):
     rows = []
     for fmt, g in [("All", df), *df.groupby("video_format")]:
-        dur = g["duration_sec"]
+        dur = g["duration_sec"].dropna()
+        kids = g["title"].str.contains(KIDS_PATTERN, case=False, regex=True)
+        per_channel = g.groupby("channel_id").size()
         rows.append({
             "video_format": fmt, "videos": len(g), "channels": g["channel_id"].nunique(),
             "zero_comment_share": (g["comment_count"] == 0).mean(),
+            "zero_comment_share_kids_titles": (g.loc[kids, "comment_count"] == 0).mean() if kids.any() else float("nan"),
+            "kids_title_share": kids.mean(),
             "zero_like_share": (g["like_count"] == 0).mean(),
             "median_age_days": g["age_days"].median(),
             "age_under_30d_share": (g["age_days"] < 30).mean(),
-            "duration_le_60s_share": (dur <= 60).mean(),
-            "median_duration_sec": dur.median(),
+            "duration_known_share": len(dur) / len(g) if len(g) else float("nan"),
+            "duration_le_60s_share": (dur <= 60).mean() if len(dur) else float("nan"),
+            "median_duration_sec": dur.median() if len(dur) else float("nan"),
+            "likely_non_english_share": g["title"].map(looks_non_english).mean(),
+            "hashtag_shorts_share": g["title"].str.contains(r"#shorts?\b", case=False, regex=True).mean(),
+            "median_videos_per_channel": per_channel.median(),
+            "channels_with_exactly_10_share": (per_channel == 10).mean(),
             # Spearman = Pearson on ranks (computed this way so the audit needs only pandas).
             "spearman_age_vs_views_per_day": (g["age_days"].rank().corr(g["views_per_day"].rank())
                                               if len(g) >= 3 else float("nan")),
@@ -144,8 +163,11 @@ def report_markdown(config, exclusions, cov, checks, quality):
         f"- **Cohort:** `{spec.cohort_name}`, from the offline export `{spec.path}` (the live database is not used).",
         f"- **Snapshot selection:** sources {spec.snapshot_sources}, collection date **{spec.snapshot_date}** only, so "
         "every video is observed on the same day.",
-        f"- **Publication window:** {filt.published_start} to {filt.published_end}. That is a two-year window like the "
-        "original research, ending 7 days before observation so first-week spikes are excluded.",
+        (f"- **Publication window:** {filt.published_start} to {filt.published_end}. That is a two-year window like the "
+         "original research, ending 7 days before observation so first-week spikes are excluded."
+         if filt.published_start or filt.published_end else
+         f"- **Publication window (anchored on each video's observation):** at least {filt.min_age_days} and at most "
+         f"{filt.max_age_days} days old when observed."),
         (f"- **Channel filter:** `{spec.channel_filter_path}`, a reviewed classification of every registered channel. "
          "Channels marked `exclude` are left out; the source data and cohort membership are unchanged."
          if spec.channel_filter_path else "- **Channel filter:** none (full cohort)."),
@@ -164,21 +186,39 @@ def report_markdown(config, exclusions, cov, checks, quality):
                   f"{r.not_modeled_reason} |" for r in lost.itertuples()]
     lines += ["", "## Feature checks", "",
               "| Format | Videos | Channels | Zero comments | Zero likes | Median age (days) | Under 30 days old | "
-              "<= 60 s | Median length (s) | Age vs. views/day (Spearman) |",
+              "<= 60 s (of known) | Median length (s) | Age vs. views/day (Spearman) |",
               "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
     lines += [f"| {r.video_format} | {r.videos:,} | {r.channels} | {r.zero_comment_share:.0%} | {r.zero_like_share:.0%} | "
               f"{r.median_age_days:,.0f} | {r.age_under_30d_share:.0%} | {r.duration_le_60s_share:.0%} | "
               f"{r.median_duration_sec:,.0f} | {r.spearman_age_vs_views_per_day:+.2f} |" for r in checks.itertuples()]
-    lines += ["", "## Notes", "",
-              f"- **\"Shorts\" here means duration under {filt.shorts_max_seconds:.0f} seconds. It is NOT YouTube's official "
-              "Shorts classification:** the API does not expose that flag. "
-              + (f"Only {shorts['duration_le_60s_share'].iloc[0]:.0%} of these videos are 60 s or shorter "
-                 f"(median {shorts['median_duration_sec'].iloc[0]:.0f} s), so many are short regular uploads."
-                 if len(shorts) else "This cohort has no videos under the threshold."),
-              "- **Zero comments are real values,** not missing data. They are kept as zeros, which makes "
-              "`log_comments` and `comment_rate` skewed toward zero.",
-              "- **Hidden counts.** Videos with hidden likes or comments cannot have rates computed, so they are "
-              "excluded and counted above.",
+    allv = checks[checks["video_format"] == "All"].iloc[0]
+    lines += ["", "## Multilingual titles and sampling", "",
+              f"- **Non-English titles (heuristic):** {allv['likely_non_english_share']:.1%}. The title model is English-"
+              "focused, so non-English titles may group by language rather than subject; topics with many are flagged "
+              "`multilingual` in the label review.",
+              f"- **`#shorts` in titles:** {allv['hashtag_shorts_share']:.1%}. **Duration known:** "
+              f"{allv['duration_known_share']:.1%} of videos.",
+              f"- **Videos per channel:** median {allv['median_videos_per_channel']:.0f}; "
+              f"{allv['channels_with_exactly_10_share']:.0%} of channels have exactly 10. A fixed number of videos per "
+              "channel usually means each channel's most recent uploads were collected, which favors young videos.",
+              f"- **Children's content and comments:** {allv['kids_title_share']:.1%} of titles look like children's "
+              f"content; {allv['zero_comment_share_kids_titles']:.0%} of those have zero comments vs. "
+              f"{allv['zero_comment_share']:.0%} overall. Disabled comments are recorded as zero, so comment-based "
+              "measures are unreliable for this content.", ""]
+    lines += ["## Notes", "",
+              (f"- **\"Shorts\" here means duration under {filt.shorts_max_seconds:.0f} seconds. It is NOT YouTube's official "
+               "Shorts classification:** the API does not expose that flag. "
+               + (f"Only {shorts['duration_le_60s_share'].iloc[0]:.0%} of these videos are 60 s or shorter "
+                  f"(median {shorts['median_duration_sec'].iloc[0]:.0f} s), so many are short regular uploads."
+                  if len(shorts) else "This cohort has no videos under the threshold.")
+               if filt.split_formats else
+               "- **No Shorts/long-form split.** Duration is missing for most videos, so every video is in the single "
+               "format `All videos`. Do not compare its groups with Shorts or long-form groups from other cohorts."),
+              "- **Zero comments are kept as recorded.** They include videos nobody commented on and, in some sources, "
+              "videos with comments disabled (see the children's-content check above). Either way they skew "
+              "`log_comments` and `comment_rate` toward zero.",
+              "- **Hidden counts.** Videos with missing likes or comments are excluded and counted above. Sources that "
+              "store hidden counts as zero instead of empty cannot be detected this way.",
               "- **Age.** `views_per_day` is lifetime average reach, so it depends strongly on video age (see the "
               "Spearman column). Performance ranks partly reflect age; check `COHORT_SUMMARY.md` for the median age per "
               "rank before interpreting them.", ""]

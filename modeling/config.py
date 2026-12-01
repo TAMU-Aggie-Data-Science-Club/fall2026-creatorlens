@@ -25,13 +25,23 @@ class InputConfig:
     # Reviewed channel classification (channel_id, decision include/exclude, ...); see
     # modeling/configs/channel_filters/. Channels marked exclude are left out of the analysis.
     channel_filter_path: Optional[str] = None
+    # SMOKE TESTS ONLY: keep a fixed random sample of this many loaded videos (never set for real runs).
+    max_videos: Optional[int] = None
 
 
 @dataclass
 class FilterConfig:
     published_start: Optional[str] = None
     published_end: Optional[str] = None
+    # Observation-anchored window: keep videos at least min_age_days and at most max_age_days old
+    # at their own observation time (works for any snapshot date, unlike fixed calendar dates).
+    min_age_days: Optional[float] = None
+    max_age_days: Optional[float] = None
     shorts_max_seconds: float = 180.0
+    # False = no Shorts/long-form split; every video is in the single format "All videos".
+    split_formats: bool = True
+    # False = keep videos without a usable duration (only valid when split_formats is False).
+    require_duration: bool = True
 
 
 @dataclass
@@ -47,6 +57,8 @@ class TopicConfig:
     n_terms: int = 8
     # Optional CSV of manually reviewed labels (see MODELING.md).
     manual_labels_path: Optional[str] = None
+    # Compute silhouette / per-topic coherence on a random sample of this many videos (None = all).
+    silhouette_sample_size: Optional[int] = None
 
 
 @dataclass
@@ -55,6 +67,9 @@ class PerformanceConfig:
     k_candidates: list = field(default_factory=lambda: list(range(2, 9)))
     n_components: int = 3
     min_videos: int = 30
+    # Features the model is fit on (None = the original six). Profiles still describe all six.
+    features: Optional[list] = None
+    silhouette_sample_size: Optional[int] = None
 
 
 @dataclass
@@ -84,6 +99,9 @@ class RunConfig:
     output_dir: str = "data/processed/modeling"
     cache_dir: str = "data/interim/modeling"
     random_state: int = 42
+    # Cap on points drawn in scatter figures (semantic map, 3D PNG and HTML); larger runs are
+    # stratified-sampled for drawing only. None = draw every video.
+    max_plot_points: Optional[int] = None
     filters: FilterConfig = field(default_factory=FilterConfig)
     topics: TopicConfig = field(default_factory=TopicConfig)
     performance: PerformanceConfig = field(default_factory=PerformanceConfig)
@@ -120,6 +138,13 @@ def from_dict(data: dict) -> RunConfig:
     k = config.topics.k
     if not (k == "auto" or (isinstance(k, int) and k >= 2)):
         raise ValueError('topics.k must be "auto" or an integer >= 2')
+    if not config.filters.require_duration and config.filters.split_formats:
+        raise ValueError("filters.require_duration=false needs filters.split_formats=false (no duration, no split)")
+    if config.performance.features is not None:
+        from .features import PERFORMANCE_FEATURES
+        unknown = set(config.performance.features) - set(PERFORMANCE_FEATURES)
+        if unknown or len(config.performance.features) < 2:
+            raise ValueError(f"performance.features must be >=2 of {PERFORMANCE_FEATURES}; got {config.performance.features}")
     if config.input.kind not in ("video_csv", "supabase_export"):
         raise ValueError("input.kind must be 'video_csv' or 'supabase_export'")
     return config

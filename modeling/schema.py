@@ -22,8 +22,8 @@ EXPORTS = {
         C(("title", "string", "-", "no", "yes", "yes", "Video title as observed.")),
         C(("published_at", "datetime", "ISO 8601, UTC", "no", "yes", "yes", "When the video was published.")),
         C(("observed_at", "datetime", "ISO 8601, UTC", "no", "yes", "yes", "When the counts were measured. Tech 2025 run: 2025-11-20 for every video.")),
-        C(("duration_sec", "float", "seconds", "no", "yes", "yes", "Video length.")),
-        C(("video_format", "string", "`Shorts` / `Long-form`", "no", "yes", "yes", "`Shorts` if shorter than 180 seconds (configurable), otherwise `Long-form`. Based on length, not YouTube's own label.")),
+        C(("duration_sec", "float", "seconds", "yes", "yes", "yes", "Video length. Empty when the source has no duration (general cohort).")),
+        C(("video_format", "string", "`Shorts` / `Long-form` / `All videos`", "no", "yes", "yes", "`Shorts` if shorter than 180 seconds (configurable), otherwise `Long-form`. Based on length, not YouTube's own label. `All videos` when a cohort is not split by duration (e.g. the general cohort, where duration is mostly missing).")),
         C(("view_count", "integer", "views", "no", "yes", "yes", "Total views at `observed_at` (lifetime, cumulative).")),
         C(("like_count", "integer", "likes", "no", "yes", "yes", "Total likes at `observed_at`.")),
         C(("comment_count", "integer", "comments", "no", "yes", "yes", "Total comments at `observed_at`.")),
@@ -102,6 +102,19 @@ EXPORTS = {
         C(("shorts_rank1_count", "float", "videos", "yes", "yes", "no", "Shorts in rank 1.")),
         C(("long_form_rank1_pct", "float", "%", "yes", "no", "no", "Share of the topic's long-form videos in rank 1.")),
         C(("shorts_rank1_pct", "float", "%", "yes", "no", "no", "Share of the topic's Shorts in rank 1.")),
+        C(("all_videos_total", "float", "videos", "yes", "yes", "no", "Videos in the topic, for cohorts not split by format (optional column).")),
+        C(("all_videos_rank1_count", "float", "videos", "yes", "yes", "no", "Videos of the topic in rank 1, for unsplit cohorts (optional column).")),
+        C(("all_videos_rank1_pct", "float", "%", "yes", "no", "no", "Share of the topic in rank 1, for unsplit cohorts (optional column).")),
+    ]),
+    "comment_quality_by_topic.csv": ("Optional. Comments checked separately from the model: disabled comments may be stored as zero.", [
+        C(("video_format", "string", "`Shorts` / `Long-form` / `All videos`", "no", "yes", "yes", "Format.")),
+        C(("topic_cluster", "integer", "ID", "no", "no", "yes", "Topic ID.")),
+        C(("topic_label", "string", "-", "no", "no", "yes", "Topic display label.")),
+        C(("video_count", "integer", "videos", "no", "yes", "yes", "Videos in this format and topic.")),
+        C(("zero_comment_share", "float", "fraction 0-1", "no", "no", "yes", "Share of videos with zero comments. High values (e.g. children's content) usually mean comments were disabled, not that viewers didn't comment.")),
+        C(("zero_like_share", "float", "fraction 0-1", "no", "no", "yes", "Share of videos with zero likes (may include hidden likes).")),
+        C(("median_comment_rate_pct", "float", "% of views", "no", "no", "yes", "Median comment rate; unreliable where zero_comment_share is high.")),
+        C(("median_like_rate_pct", "float", "% of views", "no", "yes", "yes", "Median like rate.")),
     ]),
     "performance_profiles.csv": ("One row per performance group: size, medians, and how it differs from its format overall.", [
         C(("performance_cluster", "integer", "ID", "no", "no", "no", "Performance group ID (joins to `videos.csv` with `video_format`).")),
@@ -184,7 +197,7 @@ EXPORTS = {
         C(("auto_label", "string", "-", "no", "no", "yes", "Current automatic label.")),
         C(("recommended_label", "string", "-", "yes", "no", "yes", "Proposed descriptive label (not applied until approved).")),
         C(("review_status", "string", "`awaiting_approval` / `approved` / `no_proposal`", "no", "yes", "yes", "Approval state of the recommended label.")),
-        C(("flags", "string", "`;`-separated", "yes", "yes", "yes", "`ambiguous`, `multilingual`, `off_topic_content`, `channel_dominated`, when they apply.")),
+        C(("flags", "string", "`;`-separated", "yes", "yes", "yes", "`ambiguous`, `mixed`, `multilingual`, `off_topic_content`, `channel_dominated`, `low_coherence` (negative coherence: titles fit other topics as well as their own), when they apply.")),
         C(("rationale", "string", "-", "yes", "no", "yes", "Why the label is recommended and what the flags mean here.")),
         C(("top_terms", "string", "comma-separated", "no", "no", "yes", "Distinctive title terms.")),
         C(("representative_title_1", "string", "-", "yes", "no", "yes", "Most typical title.")),
@@ -199,6 +212,11 @@ EXPORTS = {
         C(("median_views_per_day", "float", "views/day", "no", "yes", "yes", "Median views per day.")),
     ]),
 }
+
+
+# Exports and columns that only some runs produce (absent from older runs, which still validate).
+OPTIONAL_EXPORTS = {"comment_quality_by_topic.csv"}
+OPTIONAL_COLUMNS = {"all_videos_total", "all_videos_rank1_count", "all_videos_rank1_pct"}
 
 
 def columns(name):

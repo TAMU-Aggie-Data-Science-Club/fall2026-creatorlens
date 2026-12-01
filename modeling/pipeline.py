@@ -6,11 +6,9 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
-from sklearn.metrics import silhouette_samples
-
 from . import analysis, baseline, performance, replot, schema, topics, validate
 from .dataset import clean, load_input
-from .features import add_features
+from .features import FORMATS, add_features
 
 VIDEO_COLUMNS = schema.VIDEO_COLUMNS
 
@@ -23,7 +21,10 @@ def _conform(name, table):
     extra = set(table.columns) - set(cols)
     if extra:
         raise ValueError(f"{name} has undocumented columns {sorted(extra)}; add them to modeling/schema.py")
-    return table.reindex(columns=cols)
+    table = table.reindex(columns=cols)
+    # Optional columns are written only when they carry data (e.g. `all_videos_*` for unsplit cohorts).
+    empty_optional = [c for c in cols if c in schema.OPTIONAL_COLUMNS and table[c].isna().all()]
+    return table.drop(columns=empty_optional)
 
 
 def _unique_labels(summary):
@@ -38,15 +39,14 @@ def run_topics(df, config, embed_fn, log):
     cfg, rs = config.topics, config.random_state
     X = embed_fn(df["title"].tolist())
     candidates = list(cfg.k_candidates) + ([cfg.reference_k] if cfg.reference_k else [])
-    metrics = topics.evaluate_k(X, candidates, rs)
+    metrics = topics.evaluate_k(X, candidates, rs, sample_size=cfg.silhouette_sample_size)
     k, reason = topics.choose_k(metrics, cfg.k, cfg.min_cluster_size)
     labels, centers = topics.fit(X, k, rs)
     fp = topics.fingerprint(df["video_id"], cfg.model_name, k, rs)
     summary = topics.describe(df, X, labels, centers, cfg.n_representative_titles, cfg.n_terms)
     # Per-topic coherence: mean cosine silhouette of the topic's titles (near 0 or below = mixed topic).
-    per_video = silhouette_samples(X, labels, metric="cosine")
     summary["mean_silhouette"] = summary["topic_cluster"].map(
-        pd.Series(per_video).groupby(labels).mean())
+        topics.coherence_by_topic(X, labels, rs, cfg.silhouette_sample_size))
     summary, n_manual = topics.apply_manual_labels(summary, config.resolve(cfg.manual_labels_path), fp)
     summary = _unique_labels(summary)
     coords, variance = topics.semantic_projection(X, rs)
@@ -63,7 +63,9 @@ def run_topics(df, config, embed_fn, log):
 def run_performance(df, config, log):
     cfg, rs = config.performance, config.random_state
     assigned, metrics, variance, loads, profiles, meta = [], [], [], [], [], {}
-    for fmt in ["Shorts", "Long-form"]:
+    features = cfg.features
+    present = set(df["video_format"])
+    for fmt in [f for f in FORMATS if f in present or (f != "All videos" and config.filters.split_formats)]:
         subset = df[df["video_format"] == fmt]
         if subset.empty:
             meta[fmt] = {"status": "absent", "videos": 0, "reason": "no videos in this format"}
@@ -74,13 +76,13 @@ def run_performance(df, config, log):
                          "reason": f"fewer than performance.min_videos={cfg.min_videos}"}
             log(f"performance [{fmt}]: skipped ({len(subset)} videos)")
             continue
-        X, pca = performance.project(subset, cfg.n_components, rs)
-        m = performance.evaluate_k(X, cfg.k_candidates, rs).assign(video_format=fmt)
-        a, pca, X = performance.fit(subset, cfg.k, cfg.n_components, rs)
+        X, pca = performance.project(subset, cfg.n_components, rs, features)
+        m = performance.evaluate_k(X, cfg.k_candidates, rs, cfg.silhouette_sample_size).assign(video_format=fmt)
+        a, pca, X = performance.fit(subset, cfg.k, cfg.n_components, rs, features)
         k_used = a["performance_cluster"].nunique()
         m["selected"] = m["k"] == k_used
         best = int(m.loc[m["silhouette"].idxmax(), "k"]) if not m.empty else None
-        prof = performance.profiles(subset, a).assign(video_format=fmt)
+        prof = performance.profiles(subset, a, features).assign(video_format=fmt)
         a = a.merge(prof[["performance_cluster", "description"]], on="performance_cluster")
         assigned.append(a.rename(columns={"description": "performance_description"}))
         metrics.append(m)
@@ -89,7 +91,7 @@ def run_performance(df, config, log):
                                       "component": [f"perf_pc{i + 1}" for i in range(pca.n_components_)],
                                       "explained_variance_ratio": pca.explained_variance_ratio_,
                                       "cumulative": np.cumsum(pca.explained_variance_ratio_)}))
-        loads.append(performance.loadings(pca).assign(video_format=fmt))
+        loads.append(performance.loadings(pca, features).assign(video_format=fmt))
         meta[fmt] = {"status": "fit", "videos": int(len(subset)), "k": int(k_used),
                      "best_silhouette_k": best,
                      "pca_total_explained_variance": float(pca.explained_variance_ratio_.sum()),
@@ -145,8 +147,21 @@ def highest_reach_table(matrix):
     long = pd.DataFrame({"total": totals, "rank1_count": rank1}).fillna({"rank1_count": 0})
     long["rank1_pct"] = (100 * long["rank1_count"] / long["total"]).round(2)
     wide = long.unstack("video_format")
-    wide.columns = [f"{fmt.lower().replace('-', '_')}_{stat}" for stat, fmt in wide.columns]
+    wide.columns = [f"{fmt.lower().replace('-', '_').replace(' ', '_')}_{stat}" for stat, fmt in wide.columns]
     return wide.reset_index()
+
+
+def comment_quality_table(videos):
+    """Comments are evaluated separately from the model features: disabled comments can be stored
+    as zero, which makes zero-comment shares and comment rates unreliable for some content."""
+    rows = []
+    for (fmt, cluster, label), g in videos.groupby(["video_format", "topic_cluster", "topic_label"]):
+        rows.append({"video_format": fmt, "topic_cluster": cluster, "topic_label": label, "video_count": len(g),
+                     "zero_comment_share": (g["comment_count"] == 0).mean(),
+                     "zero_like_share": (g["like_count"] == 0).mean(),
+                     "median_comment_rate_pct": g["comment_rate_pct"].median(),
+                     "median_like_rate_pct": g["like_rate_pct"].median()})
+    return pd.DataFrame(rows)
 
 
 def run(config, embed_fn=None, log=print):
@@ -159,13 +174,15 @@ def run(config, embed_fn=None, log=print):
 
     raw = load_input(config)
     excluded_by_filter = raw.attrs.get("excluded_by_channel_filter")
-    df, quality = clean(raw, config.filters.published_start, config.filters.published_end)
+    f = config.filters
+    df, quality = clean(raw, f.published_start, f.published_end, min_age_days=f.min_age_days,
+                        max_age_days=f.max_age_days, require_duration=f.require_duration)
     if excluded_by_filter is not None:
         quality = {"loaded_rows_before_channel_filter": len(raw) + excluded_by_filter,
                    "dropped_channel_filter": excluded_by_filter, **quality}
     if df.empty:
         raise ValueError("No videos left after cleaning; see the data quality counts")
-    df = add_features(df, config.filters.shorts_max_seconds)
+    df = add_features(df, f.shorts_max_seconds, split_formats=f.split_formats)
     df["cohort"] = config.cohort_label
     df["like_rate_pct"] = df["like_rate"] * 100
     df["comment_rate_pct"] = df["comment_rate"] * 100
@@ -208,7 +225,7 @@ def run(config, embed_fn=None, log=print):
     files = {
         "videos.csv": videos, "topic_summary.csv": t_summary, "topic_k_evaluation.csv": t_metrics,
         "topic_performance_matrix.csv": matrix, "topic_performance_summary.csv": topic_perf,
-        "highest_reach_by_topic.csv": highest,
+        "highest_reach_by_topic.csv": highest, "comment_quality_by_topic.csv": comment_quality_table(videos),
         "performance_k_evaluation.csv": p_metrics, "performance_profiles.csv": p_prof,
         "performance_pca_variance.csv": p_var, "performance_pca_loadings.csv": p_load,
         "feature_correlations.csv": corr, "outlier_flags.csv": outliers, "stability.csv": stability,

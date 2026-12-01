@@ -45,7 +45,8 @@ def embed(titles, model_name, cache_dir=None) -> np.ndarray:
     return X
 
 
-def evaluate_k(X, k_candidates, random_state) -> pd.DataFrame:
+def evaluate_k(X, k_candidates, random_state, sample_size=None) -> pd.DataFrame:
+    """Score each candidate k. ``sample_size`` computes silhouette on a random sample (quadratic cost)."""
     rows = []
     for k in sorted(set(k_candidates)):
         if k < 2 or k >= len(X):
@@ -54,7 +55,9 @@ def evaluate_k(X, k_candidates, random_state) -> pd.DataFrame:
         sizes = np.bincount(model.labels_, minlength=k)
         rows.append({
             "k": k,
-            "cosine_silhouette": silhouette_score(X, model.labels_, metric="cosine"),
+            "cosine_silhouette": silhouette_score(
+                X, model.labels_, metric="cosine", random_state=random_state,
+                sample_size=sample_size if sample_size and sample_size < len(X) else None),
             "davies_bouldin": davies_bouldin_score(X, model.labels_),
             "inertia": model.inertia_,
             "min_cluster_size": int(sizes.min()),
@@ -157,3 +160,22 @@ def semantic_projection(X, random_state):
     """2D PCA of title embeddings, for the semantic scatterplot only (not used for clustering)."""
     pca = PCA(n_components=2, random_state=random_state)
     return pca.fit_transform(X), pca.explained_variance_ratio_
+
+
+def coherence_by_topic(X, labels, random_state, sample_size=None) -> pd.Series:
+    """Mean cosine silhouette per topic. With ``sample_size``, computed on a stratified sample
+    (every topic keeps at least 50 videos or all of its videos) so the cost stays bounded."""
+    from sklearn.metrics import silhouette_samples
+
+    labels = np.asarray(labels)
+    if not sample_size or sample_size >= len(X):
+        return pd.Series(silhouette_samples(X, labels, metric="cosine")).groupby(labels).mean()
+    rng = np.random.default_rng(random_state)
+    idx = []
+    for c in np.unique(labels):
+        members = np.where(labels == c)[0]
+        n = min(len(members), max(50, int(round(sample_size * len(members) / len(labels)))))
+        idx.extend(rng.choice(members, size=n, replace=False))
+    idx = np.sort(np.array(idx))
+    values = silhouette_samples(X[idx], labels[idx], metric="cosine")
+    return pd.Series(values).groupby(labels[idx]).mean()

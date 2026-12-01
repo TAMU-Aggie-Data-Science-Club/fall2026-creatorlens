@@ -37,8 +37,25 @@ def load(data_dir) -> dict:
     return {name: pd.read_csv(data_dir / name, dtype={"video_id": str}) for name in CSV_FILES}
 
 
+FORMAT_ORDER = ["Shorts", "Long-form", "All videos"]
+FORMAT_COLUMNS = {"Shorts": "shorts_rank1_pct", "Long-form": "long_form_rank1_pct", "All videos": "all_videos_rank1_pct"}
+# Browsers struggle with very large scatter plots; draw at most this many points (stratified sample).
+MAX_POINTS = 20000
+
+
 def formats(videos):
-    return [f for f in ["Shorts", "Long-form"] if f in set(videos["video_format"])]
+    return [f for f in FORMAT_ORDER if f in set(videos["video_format"])]
+
+
+def sample_points(df, max_points=MAX_POINTS, by=None, seed=0):
+    """Stratified, deterministic sample for drawing only (all statistics still use every row)."""
+    if not max_points or len(df) <= max_points:
+        return df
+    if by is None:
+        return df.sample(max_points, random_state=seed)
+    share = max_points / len(df)
+    return pd.concat(g.sample(max(1, min(len(g), int(round(len(g) * share)))), random_state=seed)
+                     for _, g in df.groupby(by))
 
 
 def topic_color_map(videos) -> dict:
@@ -66,9 +83,11 @@ def _rank_label(df):
 
 
 # 1. 3D performance clusters ------------------------------------------------------------------
-def fig_performance_3d(videos, video_format, variance=None):
-    """3D performance groups. ``variance`` (performance_pca_variance.csv) adds explained variance to the axes."""
-    sub = videos[(videos["video_format"] == video_format) & videos["performance_rank"].notna()].copy()
+def fig_performance_3d(videos, video_format, variance=None, max_points=MAX_POINTS):
+    """3D performance groups. ``variance`` (performance_pca_variance.csv) adds explained variance to the axes.
+    Large formats are drawn from a stratified sample of ``max_points`` videos."""
+    full = videos[(videos["video_format"] == video_format) & videos["performance_rank"].notna()]
+    sub = sample_points(full, max_points, by="performance_rank").copy()
     sub["performance_group"] = _rank_label(sub)
     order = sorted(sub["performance_group"].unique())
     fig = px.scatter_3d(
@@ -79,15 +98,18 @@ def fig_performance_3d(videos, video_format, variance=None):
                                 "topic_quality_flag": True, "performance_cluster": True,
                                 "views_per_day": ":,.0f", "like_rate_pct": ":.2f", "performance_group": False,
                                 "perf_pc1": False, "perf_pc2": False, "perf_pc3": False}),
-        opacity=0.75, title=f"{video_format}: performance groups ({len(sub)} videos)",
+        opacity=0.75, title=f"{video_format}: performance groups ({len(full):,} videos"
+                             + (f"; {len(sub):,} drawn)" if len(sub) < len(full) else ")"),
         labels={**_axis_labels(variance, video_format), "performance_group": "Performance group"})
     fig.update_traces(marker={"size": 3})
     return fig
 
 
 # 2. Semantic map ----------------------------------------------------------------------------------
-def fig_semantic_map(videos, video_format=None):
+def fig_semantic_map(videos, video_format=None, max_points=MAX_POINTS):
     sub = videos if video_format is None else videos[videos["video_format"] == video_format]
+    total = len(sub)
+    sub = sample_points(sub, max_points, by="topic_label")
     colors = topic_color_map(videos)
     # Topics beyond the largest eight share one gray legend entry; hover still names the real topic.
     sub = sub.assign(topic_group=sub["topic_label"].where(sub["topic_label"].map(colors) != OTHER_COLOR,
@@ -102,7 +124,8 @@ def fig_semantic_map(videos, video_format=None):
                                 "semantic_viz_x": False, "semantic_viz_y": False,
                                 "log_views_per_day": False, "topic_group": False}),
         facet_col=None if video_format else "video_format", opacity=0.7,
-        title="What videos are about (closer = more similar titles); size = reach",
+        title="What videos are about (closer = more similar titles); size = reach"
+              + (f" — {len(sub):,} of {total:,} videos drawn" if len(sub) < total else ""),
         labels={"semantic_viz_x": "semantic map x", "semantic_viz_y": "semantic map y",
                 "topic_group": "Topic", "topic_label": "Topic"})
     return fig
@@ -147,8 +170,9 @@ def fig_distribution(videos, column="views_per_day", log_x=True):
     order = videos.groupby("topic_label")[column].median().sort_values(ascending=False).index.tolist()
     names = {"views_per_day": "Views per day", "like_rate_pct": "Like rate (% of views)"}
     fig = px.box(videos, x=column, y="topic_label", color="video_format", orientation="h", log_x=log_x,
-                 category_orders={"topic_label": order, "video_format": ["Shorts", "Long-form"]},
-                 color_discrete_sequence=TOPIC_COLORS[:2], hover_name="title", points="outliers",
+                 category_orders={"topic_label": order, "video_format": FORMAT_ORDER},
+                 color_discrete_sequence=TOPIC_COLORS[:2], hover_name="title",
+                 points="outliers" if len(videos) <= MAX_POINTS else False,
                  labels={column: names.get(column, column), "topic_label": "Topic", "video_format": "Format"},
                  title=f"{names.get(column, column)} by topic and format")
     return fig
@@ -156,14 +180,13 @@ def fig_distribution(videos, column="views_per_day", log_x=True):
 
 # 6. Highest-reach comparison -----------------------------------------------------------------------
 def fig_highest_reach(highest):
-    cols = {"Shorts": "shorts_rank1_pct", "Long-form": "long_form_rank1_pct"}
-    long = highest.melt(id_vars="topic_label", value_vars=[c for c in cols.values() if c in highest],
+    cols = {f: c for f, c in FORMAT_COLUMNS.items() if c in highest and highest[c].notna().any()}
+    long = highest.melt(id_vars="topic_label", value_vars=list(cols.values()),
                         var_name="format_col", value_name="rank1_pct").dropna()
     long["video_format"] = long["format_col"].map({v: k for k, v in cols.items()})
-    order = highest.sort_values(cols["Shorts"] if cols["Shorts"] in highest else cols["Long-form"],
-                                ascending=False)["topic_label"].tolist()
+    order = highest.sort_values(next(iter(cols.values())), ascending=False)["topic_label"].tolist()
     fig = px.bar(long, x="topic_label", y="rank1_pct", color="video_format", barmode="group",
-                 category_orders={"topic_label": order, "video_format": ["Shorts", "Long-form"]},
+                 category_orders={"topic_label": order, "video_format": FORMAT_ORDER},
                  color_discrete_sequence=TOPIC_COLORS[:2], text_auto=".0f",
                  labels={"rank1_pct": "% of topic's videos in rank 1", "topic_label": "Topic",
                          "video_format": "Format"},
@@ -202,7 +225,7 @@ def all_figures(tables) -> dict:
     for fmt in formats(videos):
         if fmt not in modeled:
             continue
-        tag = fmt.lower().replace("-", "_")
+        tag = fmt.lower().replace("-", "_").replace(" ", "_")
         figs[f"performance_3d_{tag}"] = fig_performance_3d(videos, fmt, tables.get("performance_pca_variance.csv"))
         figs[f"topic_performance_{tag}"] = fig_topic_performance_heatmap(tables["topic_performance_matrix.csv"], fmt)
         figs[f"performance_profiles_{tag}"] = fig_profile_heatmap(tables["performance_profiles.csv"], fmt)

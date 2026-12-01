@@ -18,8 +18,8 @@ from . import schema
 SCATTER_3D_COLUMNS = ["video_id", "title", "cohort", "video_format", "performance_cluster",
                       "performance_rank", "performance_description", "views_per_day",
                       "perf_pc1", "perf_pc2", "perf_pc3"]
-# Produced only when the baseline comparison is enabled.
-OPTIONAL = {"baseline_comparison.csv"}
+# Produced only when the baseline comparison is enabled, or only by newer runs.
+OPTIONAL = {"baseline_comparison.csv"} | schema.OPTIONAL_EXPORTS
 
 
 def check(run_dir: Path) -> list:
@@ -32,7 +32,7 @@ def check(run_dir: Path) -> list:
                 problems.append(f"{name}: missing")
             continue
         tables[name] = df = pd.read_csv(path, dtype={"video_id": str})
-        expected = schema.columns(name)
+        expected = [c for c in schema.columns(name) if c not in schema.OPTIONAL_COLUMNS or c in df.columns]
         if list(df.columns) != expected:
             missing = [c for c in expected if c not in df.columns]
             extra = [c for c in df.columns if c not in expected]

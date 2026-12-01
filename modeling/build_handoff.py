@@ -83,12 +83,23 @@ def cohort_summary(run_dir: Path) -> str:
         "Everything in this file comes from this package's own CSVs. The worked examples in "
         "`VISUALIZATION_HANDOFF.md` come from the finalized tech Kaggle 2025 run; use the numbers here for this cohort.", "",
         f"- **Cohort:** `{m['cohort']}`. **Source:** {source}.",
-        f"- **Published:** {filt.get('published_start') or 'any'} to {filt.get('published_end') or 'any'}.",
-        f"- **Modeled videos:** {len(videos):,} ({fmts.get('Shorts', 0):,} Shorts, {fmts.get('Long-form', 0):,} long-form) "
+        (f"- **Published:** {filt.get('published_start') or 'any'} to {filt.get('published_end') or 'any'}."
+         if filt.get("published_start") or filt.get("published_end") or filt.get("min_age_days") is None else
+         f"- **Age window (anchored on each video's own observation date):** {filt.get('min_age_days')} to "
+         f"{filt.get('max_age_days')} days old when observed."),
+        f"- **Modeled videos:** {len(videos):,} ("
+        + (f"{fmts.get('Shorts', 0):,} Shorts, {fmts.get('Long-form', 0):,} long-form" if filt.get("split_formats", True)
+           else "single format `All videos`; no Shorts/long-form split") + ") "
         f"from {videos['channel_id'].nunique()} channels. {q['input_rows'] - q['clean_rows']:,} loaded rows were excluded "
         "by the publication-date window and data cleaning (counts by reason in `run_manifest.json`; the full path from "
         "registered videos is in `quality/exclusions.csv` when present).",
-        f"- **\"Shorts\" means under {filt['shorts_max_seconds']:.0f} seconds,** not YouTube's official Shorts label.",
+        (f"- **\"Shorts\" means under {filt['shorts_max_seconds']:.0f} seconds,** not YouTube's official Shorts label."
+         if filt.get("split_formats", True) else
+         "- **No format split:** duration is missing for most videos, so performance groups cover all videos together. "
+         "Do not compare them with Shorts or long-form groups from other cohorts."),
+        *([f"- **Performance model features:** {', '.join(cfg['performance']['features'])}. Comment features are "
+           "reported separately (`csv/comment_quality_by_topic.csv`) because disabled comments may be stored as zero."]
+          if cfg.get("performance", {}).get("features") else []),
         *([f"- **Channel filter:** `{inp['channel_filter_path']}` (reviewed classification of every registered channel). "
            f"{q.get('dropped_channel_filter', 0):,} snapshot-selected videos from excluded channels were left out; the "
            "source data and cohort membership are unchanged."] if inp.get("channel_filter_path") else []),
@@ -164,7 +175,7 @@ def build(run_dir: Path, out_root: Path = None) -> Path:
         src = run_dir / name
         if src.exists():
             shutil.copy2(src, dest / "csv" / name)
-        elif name not in {"baseline_comparison.csv", "topic_label_review.csv"}:
+        elif name not in {"baseline_comparison.csv", "topic_label_review.csv"} | schema.OPTIONAL_EXPORTS:
             missing.append(name)
     if missing:
         raise FileNotFoundError(f"{run_dir} is missing exports {missing}; run the pipeline first")

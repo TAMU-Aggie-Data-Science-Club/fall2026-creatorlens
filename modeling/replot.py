@@ -38,6 +38,9 @@ def render_all(run_dir, log=print):
     variance, corr = read("performance_pca_variance.csv"), read("feature_correlations.csv")
     highest = read("highest_reach_by_topic.csv")
 
+    cfg = manifest.get("config", {})
+    max_points = cfg.get("max_plot_points")
+    model_features = cfg.get("performance", {}).get("features")
     approved = int((summary["label_source"] == "manual_review").sum())
     status = "reviewed" if approved == len(summary) else (
         "AUTOMATIC (not reviewed)" if approved == 0 else f"{approved} of {len(summary)} reviewed")
@@ -46,27 +49,28 @@ def render_all(run_dir, log=print):
     plots.k_evaluation(t_eval, "cosine_silhouette", manifest["topics"]["k"], "Topic model: choosing k",
                        figures / "topic_k_evaluation.png", note=_note_for_topic_k(manifest, t_eval))
     for fmt in profiles["video_format"].unique():
-        tag = fmt.lower().replace("-", "_")
+        tag = plots._tag(fmt)
         k = manifest["performance"][fmt]["k"]
         plots.k_evaluation(p_eval[p_eval["video_format"] == fmt], "silhouette", k,
                            f"{fmt} performance model: choosing k", figures / f"performance_k_evaluation_{tag}.png",
                            note=f"Best-silhouette k = {manifest['performance'][fmt]['best_silhouette_k']}. "
                                 "The k used is set in the run configuration; COHORT_SUMMARY.md and the README explain why.")
         plots.performance_profile(profiles[profiles["video_format"] == fmt], fmt,
-                                  figures / f"performance_profiles_{tag}.png")
+                                  figures / f"performance_profiles_{tag}.png", model_features=model_features)
         plots.topic_performance(matrix[matrix["video_format"] == fmt], fmt, figures / f"topic_performance_{tag}.png")
         v = variance[variance["video_format"] == fmt].sort_values("component")["explained_variance_ratio"].tolist()
-        plots.performance_3d(videos, profiles, fmt, figures / f"performance_3d_{tag}.png", variance=v)
+        plots.performance_3d(videos, profiles, fmt, figures / f"performance_3d_{tag}.png", variance=v,
+                             max_points=max_points)
     plots.correlations(corr[corr["video_format"] == "All"], figures / "feature_correlations.png")
     plots.semantic_map(videos, summary, manifest["topics"]["semantic_viz_pca_explained_variance"],
-                       figures / "semantic_map.png")
+                       figures / "semantic_map.png", max_points=max_points)
     plots.reach_by_topic(videos, figures / "reach_by_topic.png")
     plots.like_rate_by_topic(videos, figures / "like_rate_by_topic.png")
     if len(highest) and any(c.endswith("_rank1_pct") for c in highest.columns):
         plots.highest_reach_by_topic(highest, figures / "highest_reach_by_topic.png")
     plots.set_context("", "", "")
     if interactive.available():
-        for path in interactive.write_3d(videos, figures, variance=variance):
+        for path in interactive.write_3d(videos, figures, variance=variance, max_points=max_points):
             log(f"interactive: wrote {path.name}")
     else:
         log("interactive: plotly not installed; run `python -m modeling.interactive <run_dir>` "
