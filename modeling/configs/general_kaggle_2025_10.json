@@ -1,0 +1,34 @@
+{
+  "run_name": "general_kaggle_2025_10",
+  "cohort_label": "youtube_general_videos",
+  "input": {
+    "kind": "supabase_export",
+    "path": "data/raw/supabase/2026-11-30",
+    "cohort_name": "youtube_general_videos",
+    "snapshot_sources": ["kaggle:xtitanixx/youtube-videos"],
+    "snapshot_date": "2025-10-21"
+  },
+  "filters": {
+    "min_age_days": 7,
+    "max_age_days": 730,
+    "split_formats": false,
+    "require_duration": false,
+    "shorts_max_seconds": 180
+  },
+  "topics": {
+    "k": "auto",
+    "k_candidates": [10, 12, 15, 18, 20, 25, 30],
+    "reference_k": null,
+    "min_cluster_size": 200,
+    "silhouette_sample_size": 20000,
+    "manual_labels_path": "modeling/configs/labels/general_kaggle_2025_10.csv"
+  },
+  "performance": {
+    "k": 4,
+    "k_candidates": [2, 3, 4, 5, 6, 7, 8],
+    "features": ["log_views", "log_likes", "like_rate", "log_views_per_day"],
+    "min_videos": 30,
+    "silhouette_sample_size": 20000
+  },
+  "max_plot_points": 20000
+}

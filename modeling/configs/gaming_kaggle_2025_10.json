@@ -1,0 +1,60 @@
+{
+  "run_name": "gaming_kaggle_2025_10",
+  "cohort_label": "youtube_general_gaming",
+  "input": {
+    "kind": "supabase_export",
+    "path": "data/raw/supabase/2026-11-30",
+    "cohort_name": "youtube_general_videos",
+    "snapshot_sources": [
+      "kaggle:xtitanixx/youtube-videos"
+    ],
+    "snapshot_date": "2025-10-21",
+    "video_filter_path": "data/processed/modeling/subject_selection/gaming/selected_video_ids.csv",
+    "video_filter_sha256": "bb0a906173a605a2c9b30872a6a28301e7445de9f9e252d5c3f9fe24c513ed84"
+  },
+  "filters": {
+    "min_age_days": 7,
+    "max_age_days": 730,
+    "split_formats": false,
+    "require_duration": false,
+    "shorts_max_seconds": 180
+  },
+  "topics": {
+    "k": 11,
+    "k_candidates": [
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16
+    ],
+    "reference_k": null,
+    "min_cluster_size": 150,
+    "manual_labels_path": "modeling/configs/labels/gaming_kaggle_2025_10.csv"
+  },
+  "performance": {
+    "k": 4,
+    "k_candidates": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "features": [
+      "log_views",
+      "log_likes",
+      "like_rate",
+      "log_views_per_day"
+    ],
+    "min_videos": 30
+  }
+}

@@ -14,6 +14,7 @@ https://www.geeksforgeeks.org/machine-learning/arima-vs-sarima-model/
 | YouTube Data API v3 | https://developers.google.com/youtube/v3 | REST via `google-api-python-client`, Google Cloud key | Google API ToS | None (public channels) | 10,000-unit daily quota — plan queries carefully |
 | Kaggle Trending YouTube Video Dataset | https://www.kaggle.com/datasets/rsrishav/youtube-trending-video-dataset | Public download via `kagglehub` | CC0 | None (public video metadata) | All daily trending observations; `trending-dataset-20-24` is only the local folder name. Useful for prototyping without using YouTube API quota. |
 | YouTube Tech Channels | https://www.kaggle.com/datasets/kenzabz8/youtube-tech-channels | Public download via `kagglehub` | TBD: verify on Kaggle | Public channel and video metadata | Initial tech cohort of 130 channels and 1,300 video rows; the supplied source snapshots were scraped November 20, 2025. |
+| YouTube general videos (Kaggle snapshot) | Kaggle dataset `xtitanixx/youtube-videos`, as recorded in Supabase `video_snapshots.source` (dataset page not yet checked) | Already loaded into the Supabase cohort `youtube_general_videos`; modeling reads the read-only local export (see "Export the Supabase tables locally" below) | **TBD: not verified.** Use for CreatorLens analysis was approved by the project PM on 2026-11-30; that approval is not a license. The license and whether derived data may be redistributed must still be checked on the dataset page. | Public video metadata (titles, channel names, view/like/comment counts) | One observation dated 2025-10-21: 15,863 channels and 158,311 videos, about 10 recent uploads per channel. Duration is missing for about 96% of videos, so no Shorts/long-form split. Used by the general modeling runs and the Gaming, Sports, and Food & Cooking subject cohorts (`modeling/README.md`). Not comparable with the 2026 daily snapshots. |
 | Social Blade (optional) | https://socialblade.com | HTML — **verify ToS before scraping** | Proprietary | None | Historical subscriber trajectories back in time. Check licensing terms first. |
 | Kaggle YouTube 8M subset | https://research.google.com/youtube8m/ | Research download | Custom (research use) | None | Only if going toward visual features later |
 | Kaggle YouTube Dataset of all Data Science Channels | [https://research.google.com/youtube8m/](https://www.kaggle.com/datasets/abhishek0032/youtube-dataset-all-data-scienceanalyst-channels) | Research download | Custom (research use) | None | Only if going toward visual features later |
@@ -212,6 +213,24 @@ python scripts/collect_science_math_daily.py
 **Adding a cohort.** Place its daily collector in `scripts/` and append the
 filename to the `COLLECTORS` list in `scripts/run_daily_collectors.py`. List
 order determines execution order. The daily command stays the same.
+
+### Export the Supabase tables locally (read-only)
+
+The modeling pipeline can work from a local copy of the six Supabase tables
+instead of a live connection. From the repository root:
+
+```bash
+python -m pip install "psycopg[binary]" python-dotenv
+python -m modeling.export_supabase_tables --out data/raw/supabase/YYYY-MM-DD
+```
+
+The export reads `DATABASE_URL` from the same `.env` as the collectors and never
+prints it. It runs in a single read-only transaction, so it cannot change the
+database, and every table comes from the same moment. It writes one CSV per
+table plus `export_manifest.json` with row counts, and checks each CSV against
+the database count. The output stays under the git-ignored `data/raw/`. See
+[`modeling/README.md`](modeling/README.md) for how the modeling configurations
+use this export.
 
 ### Run all dataset importers
 

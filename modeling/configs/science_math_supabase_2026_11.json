@@ -1,0 +1,49 @@
+{
+  "run_name": "science_math_supabase_2026_11",
+  "cohort_label": "youtube_science_math_channels",
+  "input": {
+    "kind": "supabase_export",
+    "path": "data/raw/supabase/2026-11-30",
+    "cohort_name": "youtube_science_math_channels",
+    "snapshot_sources": [
+      "youtube_api",
+      "youtube_api:science_math"
+    ],
+    "snapshot_date": "2026-11-30"
+  },
+  "filters": {
+    "published_start": "2024-11-30",
+    "published_end": "2026-11-23",
+    "shorts_max_seconds": 180
+  },
+  "topics": {
+    "k": "auto",
+    "k_candidates": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12
+    ],
+    "reference_k": 8,
+    "min_cluster_size": 15,
+    "manual_labels_path": "modeling/configs/labels/science_math_supabase_2026_11.csv"
+  },
+  "performance": {
+    "k": 4,
+    "k_candidates": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8
+    ],
+    "min_videos": 30
+  }
+}

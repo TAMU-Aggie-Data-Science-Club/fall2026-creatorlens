@@ -1,0 +1,59 @@
+{
+  "run_name": "sports_kaggle_2025_10",
+  "cohort_label": "youtube_general_sports",
+  "input": {
+    "kind": "supabase_export",
+    "path": "data/raw/supabase/2026-11-30",
+    "cohort_name": "youtube_general_videos",
+    "snapshot_sources": [
+      "kaggle:xtitanixx/youtube-videos"
+    ],
+    "snapshot_date": "2025-10-21",
+    "video_filter_path": "data/processed/modeling/subject_selection/sports/selected_video_ids.csv",
+    "video_filter_sha256": "9da72dbfee015b63fa462a2ed0abdc533a534b35025ac2fc4785c2f193693bf5"
+  },
+  "filters": {
+    "min_age_days": 7,
+    "max_age_days": 730,
+    "split_formats": false,
+    "require_duration": false,
+    "shorts_max_seconds": 180
+  },
+  "topics": {
+    "k": 6,
+    "k_candidates": [
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14
+    ],
+    "reference_k": null,
+    "min_cluster_size": 100,
+    "manual_labels_path": "modeling/configs/labels/sports_kaggle_2025_10.csv"
+  },
+  "performance": {
+    "k": 4,
+    "k_candidates": [
+      2,
+      3,
+      4,
+      5,
+      6,
+      7
+    ],
+    "features": [
+      "log_views",
+      "log_likes",
+      "like_rate",
+      "log_views_per_day"
+    ],
+    "min_videos": 30
+  }
+}

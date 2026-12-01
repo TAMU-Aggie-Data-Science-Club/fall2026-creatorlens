@@ -1,0 +1,12 @@
+fingerprint,topic_cluster,recommended_label,flags,rationale
+5b367a13da97,0,"Other Games: RPGs, Live-Service & Indie (mixed)",mixed;low_coherence,"Catch-all of many titles (Destiny, Terraria, Silksong, Clash of Clans, Palworld, Apex); titles fit other topics as well as this one."
+5b367a13da97,1,Roblox & Steal a Brainrot,,"Roblox gameplay and memes, dominated by Steal a Brainrot; a few Roblox meme/animation shorts."
+5b367a13da97,2,"GTA: GTA V, Online, RP & GTA 6 News",,"GTA gameplay, roleplay servers, mods and GTA 6 news."
+5b367a13da97,3,Minecraft,,"Minecraft survival/hardcore series, builds, mods and news."
+5b367a13da97,4,"Sports Video Games: EA FC, Madden & NBA 2K",,"Ultimate Team packs, career modes and sports-game challenges; the video-game counterpart of the Sports cohort."
+5b367a13da97,5,Story & Horror Game Walkthroughs (Ghost of Yōtei-led),,"Dominated by Ghost of Yōtei walkthroughs (2025 release), plus Silent Hill f and other story/horror games; weak but positive coherence."
+5b367a13da97,6,"Nintendo, Mario & General Gameplay (mixed)",mixed,Mario/Nintendo plus generic 'gameplay' and full-game videos across many titles; low coherence (0.02).
+5b367a13da97,7,"Spanish & Portuguese-Language Gaming (Roblox, Minecraft, GTA)",multilingual,"Grouped by language (65% non-English), not by game."
+5b367a13da97,8,Fortnite,,"Fortnite updates, events, seasons and clips."
+5b367a13da97,9,Shooters: Call of Duty & Battlefield,,"Black Ops 7 / Warzone and Battlefield 6 gameplay, betas and news."
+5b367a13da97,10,"Free Fire, Mobile Gaming & Gaming Shorts (mixed)",mixed,Free Fire livestreams and shorts plus assorted short gaming clips; grouped partly by format.

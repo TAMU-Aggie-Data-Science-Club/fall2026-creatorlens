@@ -1,0 +1,8 @@
+fingerprint,topic_cluster,recommended_label,flags,rationale
+79b168ca8d55,0,"Meat, BBQ & Street Food (mixed)",mixed;low_coherence,"Steak, BBQ, street food, buffets and outdoor cooking; overlaps the recipe and mukbang topics."
+79b168ca8d55,1,Short Food Clips & Quick Recipes (format-based),mixed;multilingual,Grouped by short-video hashtags (#food #shorts) more than by dish; 41% non-English (largely Malayalam).
+79b168ca8d55,2,Indian & South Asian Home Recipes,multilingual,"Hindi, Tamil, Kannada and other regional-language recipes; coherent despite 59% non-English titles."
+79b168ca8d55,3,"Mukbang, MasterChef & Other Non-English Food Videos (mixed)",mixed;multilingual;low_coherence,"Small mixed group (112) of non-English mukbang, MasterChef clips and recipes; one channel supplies 8%."
+79b168ca8d55,4,Cakes & Dessert Decorating,,Cake decorating tutorials and dessert recipes; most coherent topic (0.28).
+79b168ca8d55,5,Korean & ASMR Mukbang,multilingual,"ASMR eating videos, mostly Korean; 50% non-English."
+79b168ca8d55,6,General Recipe Videos (mixed),mixed;low_coherence;off_topic_content,"Generic 'easy recipe' titles across cuisines; includes a few non-food 'recipes' (face mask, hair removal), a known selection error."

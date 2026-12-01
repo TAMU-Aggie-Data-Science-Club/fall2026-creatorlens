@@ -1,0 +1,77 @@
+{
+  "gaming": {
+    "file": "data/processed/modeling/subject_selection/gaming/selected_video_ids.csv",
+    "frozen_copy": "data/processed/modeling/subject_selection/gaming/selected_video_ids.frozen_2026-11-30.csv",
+    "videos": 7634,
+    "sha256": "bb0a906173a605a2c9b30872a6a28301e7445de9f9e252d5c3f9fe24c513ed84",
+    "frozen_on": "2026-11-30",
+    "rule_config": "modeling/configs/subjects/gaming.json",
+    "rule_config_sha256": "f1e69976ba36288704fc414286b34f04b55b551ca3c631fc85f7b9001e2aa386",
+    "source_run": "data/processed/modeling/general_kaggle_2025_10_k18 (topic fingerprint be4984e6e0d1)",
+    "model_run": "gaming_kaggle_2025_10",
+    "precision": 0.922,
+    "precision_ci": [
+      0.8665,
+      0.9691
+    ],
+    "recall": 0.5526,
+    "recall_ci": [
+      0.3764,
+      0.7608
+    ],
+    "measurement_rounds": [
+      3
+    ],
+    "note": "rule_config_sha256 refers to the config including documentation-only fields (known_selection_errors)"
+  },
+  "sports": {
+    "file": "data/processed/modeling/subject_selection/sports/selected_video_ids.csv",
+    "frozen_copy": "data/processed/modeling/subject_selection/sports/selected_video_ids.frozen_2026-11-30.csv",
+    "videos": 2668,
+    "sha256": "9da72dbfee015b63fa462a2ed0abdc533a534b35025ac2fc4785c2f193693bf5",
+    "frozen_on": "2026-11-30",
+    "rule_config": "modeling/configs/subjects/sports.json",
+    "rule_config_sha256": "92b76db225a0076debb3eff62b789f150660b2ee70c55b10aa4e8021427d2465",
+    "source_run": "data/processed/modeling/general_kaggle_2025_10_k18 (topic fingerprint be4984e6e0d1)",
+    "model_run": "sports_kaggle_2025_10",
+    "precision": 0.8379,
+    "precision_ci": [
+      0.7699,
+      0.9024
+    ],
+    "recall": 0.2847,
+    "recall_ci": [
+      0.1573,
+      0.5639
+    ],
+    "measurement_rounds": [
+      3
+    ],
+    "note": "rule_config_sha256 refers to the config including documentation-only fields (known_selection_errors)"
+  },
+  "food_cooking": {
+    "file": "data/processed/modeling/subject_selection/food_cooking/selected_video_ids.csv",
+    "frozen_copy": "data/processed/modeling/subject_selection/food_cooking/selected_video_ids.frozen_2026-11-30.csv",
+    "videos": 1737,
+    "sha256": "9adfbe10c9c6077673556eb88f3ba0cc4c39bce3ad8569739ed68787834be2bd",
+    "frozen_on": "2026-11-30",
+    "rule_config": "modeling/configs/subjects/food_cooking.json",
+    "rule_config_sha256": "343716f6f34f4f5afeaf20233e48b9c02e41fd93a0f97e2829752fd181dbacc4",
+    "source_run": "data/processed/modeling/general_kaggle_2025_10_k18 (topic fingerprint be4984e6e0d1)",
+    "model_run": "food_cooking_kaggle_2025_10",
+    "precision": 0.8941,
+    "precision_ci": [
+      0.8275,
+      0.9529
+    ],
+    "recall": 0.4517,
+    "recall_ci": [
+      0.3632,
+      0.588
+    ],
+    "measurement_rounds": [
+      3
+    ],
+    "note": "rule_config_sha256 refers to the config including documentation-only fields (known_selection_errors)"
+  }
+}
