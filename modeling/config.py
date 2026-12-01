@@ -57,6 +57,9 @@ class TopicConfig:
     n_terms: int = 8
     # Optional CSV of manually reviewed labels (see MODELING.md).
     manual_labels_path: Optional[str] = None
+    # Optional reviewed topic -> genre mapping (fingerprint, topic_cluster, grouping_type, proposed_genre,
+    # genre_confidence). Applied with modeling.relabel; unmapped topics become "Mixed / Unclassified".
+    genre_mapping_path: Optional[str] = None
     # Compute silhouette / per-topic coherence on a random sample of this many videos (None = all).
     silhouette_sample_size: Optional[int] = None
 

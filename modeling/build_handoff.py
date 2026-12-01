@@ -126,6 +126,37 @@ def cohort_summary(run_dir: Path) -> str:
             rec = "" if pd.isna(r.recommended_label) else r.recommended_label
             lines.append(f"| {r.topic_cluster} | {r.video_count} | {current[r.topic_cluster]} | {rec} | {r.review_status} | {flags} |")
         lines.append("")
+    genre_path = run_dir / "genre_summary.csv"
+    if genre_path.exists() and "genre_category" in summary:
+        gs = pd.read_csv(genre_path)
+        lines += ["## Genre categories", "",
+                  "Topics are semantic clusters of titles, not genres. After review, topics that clearly match one subject "
+                  "genre are mapped to it (`genre_category`, with `genre_confidence`). Topics grouped mainly by language, by "
+                  "title format, or mixing several subjects are shown as **`Mixed / Unclassified`**: a display bucket for "
+                  "videos without one reviewed genre, **not a genre of its own**. Use `genre_category_type` to tell them apart.", "",
+                  "| Genre category | Topics | Videos | Share | Confidence | Median views/day | Median like rate |",
+                  "|---|---:|---:|---:|---|---:|---:|"]
+        lines += [f"| {r.genre_category} | {r.topic_count} | {r.video_count:,} | {r.share_of_videos:.0%} | {r.genre_confidence} | "
+                  f"{r.median_views_per_day:,.0f} | {r.median_like_rate_pct:.1f}% |" for r in gs.itertuples()]
+        by_type = summary.groupby("genre_category_type")["video_count"].agg(["size", "sum"])
+        lines += ["", "Topics by grouping type: " + "; ".join(f"{t} {int(r['size'])} topics / {int(r['sum']):,} videos"
+                                                          for t, r in by_type.iterrows()) + ".", ""]
+    sources = inp.get("snapshot_sources") or []
+    if any(str(s).startswith("kaggle:") for s in sources) or not filt.get("split_formats", True):
+        has_duration = videos["duration_sec"].notna().mean() if "duration_sec" in videos else 0.0
+        lines += ["## Limitations", "",
+                  *([f"- **Snapshot data:** a single third-party snapshot ({', '.join(f'`{s}`' for s in sources)}, observed "
+                     f"{inp.get('snapshot_date')}), not CreatorLens's own collection. Counts are as of that date; the "
+                     "source's license is not verified (see DATA.md)."] if sources else []),
+                  f"- **Duration is almost absent:** only {has_duration:.1%} of modeled videos have a duration, so "
+                  "duration is not a model feature and videos cannot be split into Shorts and long-form.",
+                  "- **No Shorts / long-form split:** performance groups mix both formats. A `#shorts` title tag is a "
+                  "topic signal only, not a format label.",
+                  "- **Not directly comparable** with the 2026 technology and science/math cohorts: different collection "
+                  "source and date, different channel selection, a different feature set, and no format split. Compare "
+                  "patterns within each cohort, not raw values or ranks across cohorts.",
+                  "- **Multilingual titles:** some topics are grouped by language rather than subject (see flags); the "
+                  "title-embedding model is English-centred.", ""]
     lines += ["## Performance groups", ""]
     for fmt, meta in perf.items():
         if meta["status"] != "fit":

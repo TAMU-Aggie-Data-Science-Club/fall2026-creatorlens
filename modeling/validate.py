@@ -77,6 +77,17 @@ def check(run_dir: Path) -> list:
     labels = dict(zip(summary["topic_cluster"], summary["topic_label"]))
     if (videos["topic_cluster"].map(labels) != videos["topic_label"]).any():
         problems.append("videos.csv: topic_label disagrees with topic_summary.csv")
+    if "genre_category" in videos.columns:
+        per_topic = videos.groupby("topic_cluster")[["genre_category", "genre_category_type", "genre_confidence"]].nunique()
+        if (per_topic > 1).any().any():
+            problems.append("videos.csv: a topic maps to more than one genre/type/confidence")
+        unmapped = videos["genre_category"] == "Mixed / Unclassified"
+        if (videos.loc[unmapped, "genre_confidence"] != "none").any() or \
+                (videos.loc[unmapped, "genre_category_type"] == "clear genre").any():
+            problems.append("videos.csv: Mixed / Unclassified rows must have confidence none and a non-genre type")
+        gs = run_dir / "genre_summary.csv"
+        if gs.exists() and int(pd.read_csv(gs)["video_count"].sum()) != len(videos):
+            problems.append("genre_summary.csv: video counts do not add up to videos.csv")
     if tables["performance_profiles.csv"]["video_count"].sum() != len(fitted):
         problems.append("performance_profiles.csv: cluster sizes do not match videos.csv")
     return problems

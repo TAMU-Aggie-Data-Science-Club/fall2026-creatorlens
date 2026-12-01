@@ -244,6 +244,12 @@ def run(config, embed_fn=None, log=print):
 
     for name, table in files.items():
         _conform(name, table).to_csv(out / name, index=False)
+    genres = None
+    if config.topics.genre_mapping_path:
+        from .relabel import apply_genres  # reviewed topic -> genre mapping (adds optional genre columns)
+        genres = apply_genres(out, config.resolve(config.topics.genre_mapping_path), t_meta["fingerprint"],
+                              pd.read_csv(out / "topic_summary.csv"), pd.read_csv(out / "videos.csv", dtype={"video_id": str}))
+        t_meta["genre_mapping"] = genres
 
     manifest = {
         "run_name": config.run_name, "cohort": config.cohort_label,
@@ -255,7 +261,7 @@ def run(config, embed_fn=None, log=print):
     (out / "run_manifest.json").write_text(json.dumps(manifest, indent=2, default=str))
     # Figures are drawn from the exported CSVs, so they always match what the dashboard team receives.
     replot.render_all(out, log=log)
-    log(f"wrote {len(files)} CSVs, figures, and run_manifest.json to {out}")
+    log(f"wrote {len(files) + (genres is not None)} CSVs, figures, and run_manifest.json to {out}")
     problems = validate.check(out)
     if problems:
         raise ValueError("Dashboard export validation failed: " + "; ".join(problems))

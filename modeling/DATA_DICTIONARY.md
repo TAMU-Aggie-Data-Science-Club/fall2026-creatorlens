@@ -53,6 +53,9 @@ One row per video. The main table for scatterplots, distributions, filters, and 
 | `semantic_viz_x` | Horizontal position on the semantic map (2D projection of title meaning). Visualization only; never used for clustering. | float | unitless | no | no | yes |
 | `semantic_viz_y` | Vertical position on the semantic map. | float | unitless | no | no | yes |
 | `outlier_feature_count` | On how many of the six features the video is an extreme value within its cohort (flag only; nothing removed). | integer | 0-6 | no | no | yes |
+| `genre_category` | Optional. Reviewed broad genre for the video's topic, or `Mixed / Unclassified` when the topic is mixed, language-dominated, or format-dominated (those videos do not form one genre). | string | - | yes | no | yes |
+| `genre_category_type` | Optional. What kind of grouping the topic is: a subject genre, or grouped mainly by language or title format. | string | `clear genre` / `mixed` / `language-dominated` / `format-dominated` | yes | no | yes |
+| `genre_confidence` | Optional. Reviewer confidence in the genre mapping (`none` for unmapped topics). | string | `high` / `medium` / `none` | yes | no | yes |
 
 ## `topic_summary.csv`
 
@@ -76,6 +79,9 @@ One row per semantic topic: labels and what is inside the topic.
 | `median_views_per_day` | Median views per day of the topic's videos (both formats). | float | views/day | no | yes | yes |
 | `median_like_rate_pct` | Median like rate of the topic's videos. | float | % of views | no | yes | yes |
 | `shorts_share` | Share of the topic's videos that are Shorts. | float | fraction 0-1 | no | yes | yes |
+| `genre_category` | Optional. Reviewed broad genre for the video's topic, or `Mixed / Unclassified` when the topic is mixed, language-dominated, or format-dominated (those videos do not form one genre). | string | - | yes | no | yes |
+| `genre_category_type` | Optional. What kind of grouping the topic is: a subject genre, or grouped mainly by language or title format. | string | `clear genre` / `mixed` / `language-dominated` / `format-dominated` | yes | no | yes |
+| `genre_confidence` | Optional. Reviewer confidence in the genre mapping (`none` for unmapped topics). | string | `high` / `medium` / `none` | yes | no | yes |
 
 ## `topic_performance_matrix.csv`
 
@@ -128,6 +134,22 @@ One row per topic: how much of it lands in performance rank 1, per format.
 | `all_videos_total` | Videos in the topic, for cohorts not split by format (optional column). | float | videos | yes | yes | no |
 | `all_videos_rank1_count` | Videos of the topic in rank 1, for unsplit cohorts (optional column). | float | videos | yes | yes | no |
 | `all_videos_rank1_pct` | Share of the topic in rank 1, for unsplit cohorts (optional column). | float | % | yes | no | no |
+
+## `genre_summary.csv`
+
+Optional. One row per reviewed genre category (plus `Mixed / Unclassified`): size and performance mix.
+
+| Column | Meaning | Type | Units | Null? | Cohorts? | Formats? |
+|---|---|---|---|---|---|---|
+| `genre_category` | Genre, or `Mixed / Unclassified` (not a genre: mixed, language-, and format-dominated topics together). | string | - | no | no | yes |
+| `genre_category_type` | `clear genre`, or `unclassified` for the Mixed / Unclassified row. | string | - | no | no | yes |
+| `genre_confidence` | Lowest reviewer confidence among the genre's topics. | string | `high` / `medium` / `none` | no | no | yes |
+| `topic_count` | Topics mapped to this row. | integer | topics | no | no | yes |
+| `video_count` | Videos. | integer | videos | no | yes | yes |
+| `share_of_videos` | Share of the cohort's modeled videos. | float | fraction 0-1 | no | no | yes |
+| `median_views_per_day` | Median views per day. | float | views/day | no | yes | yes |
+| `median_like_rate_pct` | Median like rate. | float | % of views | no | yes | yes |
+| `rank1_share` | Share of the row's videos in performance rank 1 (highest reach). | float | fraction 0-1 | yes | no | no |
 
 ## `comment_quality_by_topic.csv`
 

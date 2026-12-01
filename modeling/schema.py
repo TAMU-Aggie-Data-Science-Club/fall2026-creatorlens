@@ -49,7 +49,9 @@ EXPORTS = {
         C(("perf_pc3", "float", "standardized units", "yes", "no", "no", "3rd performance component.")),
         C(("semantic_viz_x", "float", "unitless", "no", "no", "yes", "Horizontal position on the semantic map (2D projection of title meaning). Visualization only; never used for clustering.")),
         C(("semantic_viz_y", "float", "unitless", "no", "no", "yes", "Vertical position on the semantic map.")),
-        C(("outlier_feature_count", "integer", "0-6", "no", "no", "yes", "On how many of the six features the video is an extreme value within its cohort (flag only; nothing removed).")),
+        C(("outlier_feature_count", "integer", "0-6", "no", "no", "yes", "On how many of the six features the video is an extreme value within its cohort (flag only; nothing removed).")),        C(("genre_category", "string", "-", "yes", "no", "yes", "Optional. Reviewed broad genre for the video's topic, or `Mixed / Unclassified` when the topic is mixed, language-dominated, or format-dominated (those videos do not form one genre).")),
+        C(("genre_category_type", "string", "`clear genre` / `mixed` / `language-dominated` / `format-dominated`", "yes", "no", "yes", "Optional. What kind of grouping the topic is: a subject genre, or grouped mainly by language or title format.")),
+        C(("genre_confidence", "string", "`high` / `medium` / `none`", "yes", "no", "yes", "Optional. Reviewer confidence in the genre mapping (`none` for unmapped topics).")),
     ]),
     "topic_summary.csv": ("One row per semantic topic: labels and what is inside the topic.", [
         C(("topic_cluster", "integer", "ID", "no", "no", "yes", "Topic ID (joins to `videos.csv`).")),
@@ -67,7 +69,9 @@ EXPORTS = {
         C(("topic_quality_flag", "string", "`;`-separated: `mixed`, `multilingual`, `off_topic_content`", "yes", "yes", "yes", "Reviewer caveat for the topic (empty = none).")),
         C(("median_views_per_day", "float", "views/day", "no", "yes", "yes", "Median views per day of the topic's videos (both formats).")),
         C(("median_like_rate_pct", "float", "% of views", "no", "yes", "yes", "Median like rate of the topic's videos.")),
-        C(("shorts_share", "float", "fraction 0-1", "no", "yes", "yes", "Share of the topic's videos that are Shorts.")),
+        C(("shorts_share", "float", "fraction 0-1", "no", "yes", "yes", "Share of the topic's videos that are Shorts.")),        C(("genre_category", "string", "-", "yes", "no", "yes", "Optional. Reviewed broad genre for the video's topic, or `Mixed / Unclassified` when the topic is mixed, language-dominated, or format-dominated (those videos do not form one genre).")),
+        C(("genre_category_type", "string", "`clear genre` / `mixed` / `language-dominated` / `format-dominated`", "yes", "no", "yes", "Optional. What kind of grouping the topic is: a subject genre, or grouped mainly by language or title format.")),
+        C(("genre_confidence", "string", "`high` / `medium` / `none`", "yes", "no", "yes", "Optional. Reviewer confidence in the genre mapping (`none` for unmapped topics).")),
     ]),
     "topic_performance_matrix.csv": ("Topic x performance rank, per format. One row per cell, including empty cells.", [
         C(("topic_cluster", "integer", "ID", "no", "no", "yes", "Topic ID.")),
@@ -105,6 +109,17 @@ EXPORTS = {
         C(("all_videos_total", "float", "videos", "yes", "yes", "no", "Videos in the topic, for cohorts not split by format (optional column).")),
         C(("all_videos_rank1_count", "float", "videos", "yes", "yes", "no", "Videos of the topic in rank 1, for unsplit cohorts (optional column).")),
         C(("all_videos_rank1_pct", "float", "%", "yes", "no", "no", "Share of the topic in rank 1, for unsplit cohorts (optional column).")),
+    ]),
+    "genre_summary.csv": ("Optional. One row per reviewed genre category (plus `Mixed / Unclassified`): size and performance mix.", [
+        C(("genre_category", "string", "-", "no", "no", "yes", "Genre, or `Mixed / Unclassified` (not a genre: mixed, language-, and format-dominated topics together).")),
+        C(("genre_category_type", "string", "-", "no", "no", "yes", "`clear genre`, or `unclassified` for the Mixed / Unclassified row.")),
+        C(("genre_confidence", "string", "`high` / `medium` / `none`", "no", "no", "yes", "Lowest reviewer confidence among the genre's topics.")),
+        C(("topic_count", "integer", "topics", "no", "no", "yes", "Topics mapped to this row.")),
+        C(("video_count", "integer", "videos", "no", "yes", "yes", "Videos.")),
+        C(("share_of_videos", "float", "fraction 0-1", "no", "no", "yes", "Share of the cohort's modeled videos.")),
+        C(("median_views_per_day", "float", "views/day", "no", "yes", "yes", "Median views per day.")),
+        C(("median_like_rate_pct", "float", "% of views", "no", "yes", "yes", "Median like rate.")),
+        C(("rank1_share", "float", "fraction 0-1", "yes", "no", "no", "Share of the row's videos in performance rank 1 (highest reach).")),
     ]),
     "comment_quality_by_topic.csv": ("Optional. Comments checked separately from the model: disabled comments may be stored as zero.", [
         C(("video_format", "string", "`Shorts` / `Long-form` / `All videos`", "no", "yes", "yes", "Format.")),
@@ -215,8 +230,9 @@ EXPORTS = {
 
 
 # Exports and columns that only some runs produce (absent from older runs, which still validate).
-OPTIONAL_EXPORTS = {"comment_quality_by_topic.csv"}
-OPTIONAL_COLUMNS = {"all_videos_total", "all_videos_rank1_count", "all_videos_rank1_pct"}
+OPTIONAL_EXPORTS = {"comment_quality_by_topic.csv", "genre_summary.csv"}
+OPTIONAL_COLUMNS = {"all_videos_total", "all_videos_rank1_count", "all_videos_rank1_pct",
+                    "genre_category", "genre_category_type", "genre_confidence"}
 
 
 def columns(name):

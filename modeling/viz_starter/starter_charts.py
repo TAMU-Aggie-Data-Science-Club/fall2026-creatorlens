@@ -95,7 +95,7 @@ def fig_performance_3d(videos, video_format, variance=None, max_points=MAX_POINT
         category_orders={"performance_group": order}, color_discrete_sequence=RANK_COLORS,
         hover_name="title",
         hover_data=_hover(sub, {"channel_name": True, "cohort": True, "topic_label": True,
-                                "topic_quality_flag": True, "performance_cluster": True,
+                                "topic_quality_flag": True, "genre_category": True, "performance_cluster": True,
                                 "views_per_day": ":,.0f", "like_rate_pct": ":.2f", "performance_group": False,
                                 "perf_pc1": False, "perf_pc2": False, "perf_pc3": False}),
         opacity=0.75, title=f"{video_format}: performance groups ({len(full):,} videos"
@@ -119,7 +119,7 @@ def fig_semantic_map(videos, video_format=None, max_points=MAX_POINTS):
         sub, x="semantic_viz_x", y="semantic_viz_y", color="topic_group", size="log_views_per_day",
         size_max=14, color_discrete_map=group_colors, hover_name="title",
         category_orders={"topic_group": list(group_colors)},
-        hover_data=_hover(sub, {"topic_label": True, "topic_quality_flag": True, "channel_name": True,
+        hover_data=_hover(sub, {"topic_label": True, "topic_quality_flag": True, "genre_category": True, "channel_name": True,
                                 "video_format": True, "views_per_day": ":,.0f", "performance_rank": True,
                                 "semantic_viz_x": False, "semantic_viz_y": False,
                                 "log_views_per_day": False, "topic_group": False}),

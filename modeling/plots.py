@@ -24,6 +24,7 @@ INK, INK_2 = "#191919", "#666666"
 SEQUENTIAL = LinearSegmentedColormap.from_list("blue", ["#ffffff", "#cce3fd", "#6aabf1", "#2370cd", "#0e3d7e"])
 DIVERGING = LinearSegmentedColormap.from_list("div", ["#1757ac", "#84b9f3", "#efefef", "#f7a77d", "#c4501a"])
 SMALL_N = 10  # below this, a percentage or box is flagged as unreliable
+AXIS_QUANTILE = 0.995  # linear box-plot axes stop here when a few extreme values would squash the boxes
 
 plt.rcParams.update({
     "axes.edgecolor": "#cccccc", "axes.labelcolor": INK_2, "xtick.color": INK_2, "ytick.color": INK_2,
@@ -221,9 +222,22 @@ def _metric_by_topic(videos, column, xlabel, title, path, log_scale):
             ax.set_xscale("log")
         ax.set(title=f"{fmt} ({len(sub)} videos)", xlabel=xlabel)
         ax.grid(axis="x", color="#eeeeee")
+    clip_note = ""
+    if not log_scale:
+        # A few extreme values (e.g. rates capped at 100% for glitchy rows) can squash every box.
+        # Limit the axis view to the 99.5th percentile; boxes are still computed from all data.
+        values = videos[column].dropna()
+        limit = float(values.quantile(AXIS_QUANTILE)) if len(values) else 0
+        beyond = int((values > limit).sum())
+        if len(values) and values.max() > 1.5 * limit > 0:
+            for ax in axes[0]:
+                ax.set_xlim(left=min(0, float(values.min())), right=limit * 1.05)
+            clip_note = (f"\naxis shown up to the {AXIS_QUANTILE:.1%} percentile ({limit:.1f}); "
+                         f"{beyond:,} more extreme videos are off-axis (included in the boxes)")
     axes[0][0].set_yticks(range(len(order)), [_short(t, 60) for t in order])
     axes[0][0].invert_yaxis()
-    fig.suptitle(title + (f"\n* fewer than {SMALL_N} videos: the box is unreliable" if small else ""), color=INK)
+    fig.suptitle(title + (f"\n* fewer than {SMALL_N} videos: the box is unreliable" if small else "") + clip_note,
+                 color=INK)
     fig.tight_layout()
     _save(fig, path)
 

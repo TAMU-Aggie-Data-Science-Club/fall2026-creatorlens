@@ -13,7 +13,8 @@ from pathlib import Path
 
 import pandas as pd
 
-HOVER = ["title", "channel_name", "cohort", "video_format", "topic_label", "topic_quality_flag", "performance_cluster",
+HOVER = ["title", "channel_name", "cohort", "video_format", "topic_label", "topic_quality_flag", "genre_category",
+         "performance_cluster",
          "performance_rank", "performance_description", "views_per_day", "like_rate_pct"]
 RANK_COLORS = ["#0f4a96", "#2370cd", "#519ced", "#84b9f3", "#b6d5f8", "#cce3fd"]
 

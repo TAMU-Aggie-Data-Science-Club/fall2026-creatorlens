@@ -9,7 +9,7 @@ import pandas as pd
 
 from modeling import compare_topic_k, validate
 from modeling import config as cfg
-from modeling import export_supabase_tables, pipeline
+from modeling import export_supabase_tables, pipeline, schema
 from modeling.tests.fixtures import COLUMN_MAP, config_dict, fake_embed, make_videos
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -28,6 +28,10 @@ EXPECTED_FIGURES = [
 ]
 
 
+def cfg_topics():
+    return dict(config_dict("x", Path("x"))["topics"])
+
+
 class PipelineTests(unittest.TestCase):
     def run_synthetic(self, tmp, shorts=True, **overrides):
         tmp = Path(tmp)
@@ -37,13 +41,32 @@ class PipelineTests(unittest.TestCase):
         manifest = pipeline.run(config, embed_fn=fake_embed, log=lambda *_: None)
         return config.run_dir, manifest
 
+    def test_genre_mapping_applied_on_rerun(self):
+        with TemporaryDirectory() as tmp:
+            out, manifest = self.run_synthetic(tmp)
+            fp = manifest["topics"]["fingerprint"]
+            k = manifest["topics"]["k"]
+            mapping = Path(tmp) / "genres.csv"
+            pd.DataFrame({"fingerprint": [fp] * k, "topic_cluster": range(k),
+                          "grouping_type": ["clear genre"] + ["mixed"] * (k - 1),
+                          "proposed_genre": ["Science"] + [None] * (k - 1),
+                          "genre_confidence": ["high"] + [None] * (k - 1)}).to_csv(mapping, index=False)
+            topics_cfg = {**cfg_topics(), "genre_mapping_path": str(mapping)}
+            out, manifest = self.run_synthetic(tmp, topics=topics_cfg)
+            self.assertEqual(manifest["topics"]["fingerprint"], fp)
+            videos = pd.read_csv(out / "videos.csv")
+            self.assertEqual(set(videos["genre_category"]), {"Science", "Mixed / Unclassified"})
+            self.assertTrue((out / "genre_summary.csv").exists())
+            self.assertEqual(manifest["topics"]["genre_mapping"]["genres"], 1)
+
     def test_end_to_end_outputs(self):
         with TemporaryDirectory() as tmp:
             out, manifest = self.run_synthetic(tmp)
             for name in EXPECTED_FILES:
                 self.assertTrue((out / name).exists(), name)
             videos = pd.read_csv(out / "videos.csv")
-            self.assertEqual(list(videos.columns), pipeline.VIDEO_COLUMNS)
+            self.assertEqual(list(videos.columns),
+                             [c for c in pipeline.VIDEO_COLUMNS if c not in schema.OPTIONAL_COLUMNS])
             self.assertTrue(videos["video_id"].is_unique)
             self.assertEqual(len(videos), 120)
             self.assertEqual(manifest["topics"]["k"], 3)

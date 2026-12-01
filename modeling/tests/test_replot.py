@@ -52,6 +52,27 @@ class ReplotTests(unittest.TestCase):
             replot.render_all(run, log=lambda *_: None)
             self.assertTrue((run / "figures" / "semantic_map.png").exists())
 
+    def test_like_rate_axis_clipped_without_changing_data(self):
+        import matplotlib.pyplot as plt
+        import pandas as pd
+        from modeling import plots
+
+        videos = pd.DataFrame({"topic_label": ["a"] * 300 + ["b"] * 300, "video_format": "All videos",
+                               "like_rate_pct": [2.0 + (i % 7) * 0.5 for i in range(598)] + [100.0, 100.0]})
+        before = videos.copy()
+        captured = {}
+        orig = plots._save
+        plots._save = lambda fig, path: captured.update(fig=fig)
+        try:
+            plots.like_rate_by_topic(videos, Path("unused.png"))
+        finally:
+            plots._save = orig
+        ax = captured["fig"].axes[0]
+        self.assertLess(ax.get_xlim()[1], 20)                     # axis no longer stretched to 100%
+        self.assertIn("off-axis", captured["fig"]._suptitle.get_text())
+        self.assertTrue(videos.equals(before))                    # data untouched
+        plt.close(captured["fig"])
+
     def test_cohort_without_shorts(self):
         from modeling import replot
 

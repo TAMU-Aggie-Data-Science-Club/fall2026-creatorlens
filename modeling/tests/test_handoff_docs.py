@@ -22,6 +22,7 @@ NON_COLUMN_TOKENS = {
     "log_x", "mixed", "multilingual", "off_topic_content",
     "data_quality",  # key in run_manifest.json
     "tech_supabase_2026_11", "science_math_supabase_2026_11", "science_math_filtered_2026_11", "variance",
+    "general_kaggle_2025_10_k18", "youtube_general_videos",
 }
 
 

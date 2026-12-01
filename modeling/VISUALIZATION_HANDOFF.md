@@ -8,7 +8,7 @@ The guide is organized by chart. For each one it says:
 - how to read the result;
 - what *not* to conclude from it.
 
-> **Which cohort?** Every package contains this same guide. Its worked examples, numbers, and the "Topic labels" and "Data-quality" sections describe the historical **tech Kaggle 2025** baseline. For the cohort in *your* package (its counts, chosen k, scores, label status, flagged topics, and age check) read **`COHORT_SUMMARY.md`** in the same folder. There are four runs:
+> **Which cohort?** Every package contains this same guide. Its worked examples, numbers, and the "Topic labels" and "Data-quality" sections describe the historical **tech Kaggle 2025** baseline. For the cohort in *your* package (its counts, chosen k, scores, label status, flagged topics, and age check) read **`COHORT_SUMMARY.md`** in the same folder. There are five runs:
 >
 > | Package | Role | Use it for |
 > |---|---|---|
@@ -16,6 +16,7 @@ The guide is organized by chart. For each one it says:
 > | `tech_supabase_2026_11` | Current tech run (2026-11-30 snapshot) | Current tech charts |
 > | `science_math_filtered_2026_11` | **Primary** science/math run (reviewed channel filter) | Science/math charts |
 > | `science_math_supabase_2026_11` | Unfiltered science/math comparison | Comparison only: about 39% off-topic news |
+> | `general_kaggle_2025_10_k18` | General YouTube cohort (2025 Kaggle snapshot, one format) | General charts; genre view via `genre_category` |
 >
 > **Paths.** In the handoff folder, CSVs are in `csv/`, figures in `figures/`, and the starter script in `starter/`. In the repository, the same files are produced in `data/processed/modeling/<run_name>/`.
 >
@@ -337,6 +338,7 @@ Even the unflagged topics have soft edges: Software Careers and Mobile Devices o
 | Tech, Supabase snapshot 2026-11-30 (`tech_supabase_2026_11`), 2,055 videos | **Current tech run, finalized.** Validated; 10 approved labels (topics 0, 1, and 6 flagged mixed; 3, 4, and 7 channel-dominated). Its topics are not the Kaggle topics. |
 | Science/math, filtered (`science_math_filtered_2026_11`), 840 videos from 77 channels | **Primary science/math run, finalized.** Reviewed channel filter, 8 approved labels (topics 2 and 5 flagged mixed). Topic assignments are unstable; treat topics as exploratory. |
 | Science/math, unfiltered (`science_math_supabase_2026_11`), 1,825 videos | **Comparison only.** About 39% of its videos are off-topic news; do not use it for science/math conclusions. |
+| General (`youtube_general_videos`), Kaggle snapshot 2025-10-21 (`general_kaggle_2025_10_k18`), 124,324 videos | **Finalized.** 18 approved topic labels (flags kept), 8 reviewed genre mappings (`genre_category`), and performance k = 4 on all videos together. The other 71,304 videos are shown as `Mixed / Unclassified`, which is not a genre. Not comparable with the 2026 cohorts. |
 
 To combine cohorts later, stack the per-cohort `videos.csv` files and facet or filter by `cohort`. Compare only columns marked comparable across cohorts in the data dictionary. `topic_label`, ranks, and all PCA coordinates are **not** comparable across cohorts.
 
@@ -351,4 +353,6 @@ To combine cohorts later, stack the per-cohort `videos.csv` files and facet or f
 - **Topic instability.** Filtered science/math topics agree only about 0.44 across re-runs, so many videos sit between neighboring topics. Show topics as exploratory groupings, and mark mixed topics (`topic_quality_flag`).
 - **Small groups.** Several Shorts topic groups have fewer than 10 videos (marked `*`); don't headline their percentages.
 - **English-focused title model.** Non-English titles may cluster by language.
-- **Selected cohorts.** Each cohort is a chosen list of about 130 channels, not a sample of all of YouTube. Science/math is shown after a reviewed channel filter; see the unfiltered comparison package for what was removed.
+- **Genres vs. topics (general cohort).** `topic_label` is a semantic cluster. `genre_category` is a reviewed grouping of whole topics. `Mixed / Unclassified` collects mixed, language-dominated, and format-dominated topics; do not chart it as if it were a genre with a single meaning. Use `genre_category_type` and `genre_confidence` to qualify genre views.
+- **General cohort data.** The cohort is a single 2025 Kaggle snapshot with an unverified license. Duration is almost always missing, so there is no Shorts / long-form split. Do not compare it with the 2026 tech and science/math cohorts.
+- **Selected cohorts.** The tech and science/math cohorts are each a chosen list of about 130 channels; the general cohort has about 10 recent videos per channel. None is a sample of all of YouTube. Science/math is shown after a reviewed channel filter; see the unfiltered comparison package for what was removed.
