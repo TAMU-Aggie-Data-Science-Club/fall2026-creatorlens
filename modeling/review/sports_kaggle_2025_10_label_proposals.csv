@@ -1,0 +1,7 @@
+fingerprint,topic_cluster,recommended_label,flags,rationale
+9bf324b84309,0,Cricket (India-focused),,"Test/ODI/T20 highlights, news and selection debate, mostly India/Pakistan; a few kabaddi and volleyball videos."
+9bf324b84309,1,NBA & Basketball,,"NBA moments, players and debate."
+9bf324b84309,2,"Other Sports: Action Sports, Gymnastics, Strength & More (mixed)",mixed;low_coherence,"BMX, skate, MTB, gymnastics, darts, strength sports, rugby, tennis; also strength-stunt videos (a known selection error)."
+9bf324b84309,3,"Combat Sports & Pro Wrestling (UFC, MMA, Boxing, WWE)",,UFC/MMA/boxing fights and news plus WWE/AEW pro wrestling (counted as sport in this cohort).
+9bf324b84309,4,"Football / Soccer (Clubs, Messi & Ronaldo)",,"Club highlights, star-player clips, transfer and refereeing news."
+9bf324b84309,5,NFL & Other North American Leagues (mixed),mixed,"Mostly NFL moments and history, plus MLB, NHL and some NRL; low coherence (0.07)."

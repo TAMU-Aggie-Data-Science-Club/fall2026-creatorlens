@@ -19,6 +19,9 @@ Everything is configured per cohort in `modeling/configs/*.json`. No paths, date
 | `science_math_filtered_2026_11` | **Primary science/math run** | Same export, reviewed channel filter; 840 videos | Final: 8 labels approved (2 flagged mixed) |
 | `general_kaggle_2025_10_k18` | **General cohort (primary)** | Kaggle snapshot, 2025-10-21; 124,324 videos, single format | Final: topic k = 18, 18 labels approved (flags kept), 8 reviewed genre mappings, performance k = 4. License not verified. |
 | `general_kaggle_2025_10` | General cohort, k = 12 (preserved comparison) | Same data and performance model | Superseded by k = 18 after review; automatic labels only, kept unchanged for reference |
+| `gaming_kaggle_2025_10` | **Gaming subject cohort** | Validated selection from the general cohort; 7,634 videos | Final: topic k = 11, performance k = 4, 11 labels approved. Selection precision 92% |
+| `sports_kaggle_2025_10` | **Sports subject cohort** | Validated selection; 2,668 videos | Final: k = 6, performance k = 4, 6 labels approved. Selection precision 84%, **below the 90% target** |
+| `food_cooking_kaggle_2025_10` | **Food & Cooking subject cohort** | Validated selection; 1,737 videos | Final: k = 7, performance k = 4, 7 labels approved. Selection precision 89%, **below the 90% target** |
 
 The two tech runs are separate models on different snapshots: their topic numbers and labels do not correspond. Use the filtered run, not the unfiltered one, for science/math results.
 
@@ -69,6 +72,7 @@ The Plotly tests in `test_interactive.py` are skipped when plotly is not install
 | `science_math_filtered_2026_11.json` | Same as above plus `input.channel_filter_path` = `modeling/configs/channel_filters/science_math_channels_2026_11.csv` | Primary science/math run. Topic k fixed at 8, performance k = 3 (see results). |
 | `general_kaggle_2025_10.json` | Export `data/raw/supabase/2026-11-30`, cohort `youtube_general_videos`, Kaggle observation of 2025-10-21 only, 7–730 days old at observation, no format split | k = 12 comparison run, preserved (see "General cohort" below) |
 | `general_kaggle_2025_10_k18.json` | Same as above with `topics.k` = 18, `topics.manual_labels_path`, and `topics.genre_mapping_path` = `modeling/configs/labels/general_kaggle_2025_10_k18_genres.csv` | **Primary general run.** Topic k fixed at 18, performance k = 4 (see results). |
+| `gaming_kaggle_2025_10.json`, `sports_kaggle_2025_10.json`, `food_cooking_kaggle_2025_10.json` | Same export and rules as the general run plus `input.video_filter_path` (a frozen subject selection) and `input.video_filter_sha256` | Subject cohorts (see "Subject cohorts" below). Topic k fixed after review (11 / 6 / 7), performance k = 4, labels in `modeling/configs/labels/`. |
 
 ### Channel filter (science/math)
 
@@ -394,7 +398,7 @@ Same snapshot, window, and minimum age as the other Supabase runs, plus the revi
 | **License** | **Not verified.** No license or terms of use are recorded in this repository. The source's terms (and whether redistribution of derived data is allowed) still need to be checked on the dataset's page before anything derived from it is published. |
 | Other sources in this cohort, not used | 2026 API tracking of 296 general-only channels, observed only 2026-11-15 to 2026-11-20, which is undocumented; `youtube_api` and `youtube_api:science_math` snapshots of 61 channels shared with tech and science/math; and an undocumented channel-level source `yasue:youtube_learning_channels` (2026-10-01). |
 
-`DATA.md` (a shared file) does not list this source yet. A source-register row has been drafted for PM review; it records the license as unverified.
+The source is registered in [`DATA.md`](../DATA.md) with PM-approved use and the license and redistribution permissions marked **not verified**.
 
 ### How the general run differs
 
@@ -429,6 +433,94 @@ The audit (`cohort_audit`) reports the share of non-English titles, `#shorts` ti
   - duration is known for 1.0% of modeled videos, so there is no Shorts / long-form split;
   - multilingual titles with an English-centred title model;
   - not directly comparable with the 2026 tech and science/math cohorts.
+
+## Subject cohorts (Gaming, Sports, Food & Cooking)
+
+**Status: finalized.** Selections frozen, models trained, all 24 topic labels approved (flags kept), and handoffs built. Each cohort is a reviewed selection of videos from the general cohort (same 2025-10-21 Kaggle observation, same 7–730-day age window, no format split) with its **own** topic and performance models.
+
+### How videos are selected
+
+`python -m modeling.subject_select run modeling/configs/subjects/gaming.json modeling/configs/subjects/sports.json modeling/configs/subjects/food_cooking.json`
+
+Every rule is in `modeling/configs/subjects/<subject>.json` (definition, keywords, exclusions, thresholds). For each video of the general k = 18 run the selector computes:
+
+- **Specific keywords** (named games, leagues, teams, dishes, "recipe" in many languages) and generic ones ("gaming", "highlights", "food"), which only support other evidence. Latin-script terms match whole words (`boxing` never matches "unboxing").
+- **Similarity** of the title to the subject's general topic. It never counts on its own.
+- **Channel evidence:** most of the channel's *other* videos have specific keywords. It never uses topic assignments, so it is independent of the topic signal.
+- **Exclusions** for content outside the definition (e.g. kids' animation, music, sponsor content, gardening), and one primary subject per video (sports and driving video games go to Gaming).
+
+Sports and Food also require a specific keyword or channel evidence (`rule.require_any`).
+
+**Validation.** Sampled videos (about 150 selected plus about 100 not selected per round, stratified by evidence) were judged blind from title and channel by one reviewer; judgments are in `modeling/review/subject_validation/`. Rules were revised on development rounds and then **measured on a fresh round drawn under the final rule**; rounds used for tuning are never counted. Estimates are design-weighted, with stratified-bootstrap 95% intervals. The selection report for each subject is `data/processed/modeling/subject_selection/<subject>/selection_report.md`.
+
+| Cohort | Videos | Channels | Precision (95% CI) | Precision if borderline counts | Recall (95% CI) | Review rounds (development + measured) |
+|---|---:|---:|---:|---:|---:|---|
+| Gaming | 7,634 | 1,694 | **92.2%** (86.6–96.9%) | 95.6% | 55% (38–76%) | 2 + 1 |
+| Sports | 2,668 | 695 | **83.8%** (77.0–90.2%) | 90.9% | 28% (16–56%) | 2 + 1 |
+| Food & Cooking | 1,737 | 532 | **89.4%** (82.7–95.3%) | 94.5% | 45% (36–59%) | 2 + 1 |
+
+Only Gaming meets the 90% precision target, and only on its point estimate (its 95% interval reaches 86.6%); Sports and Food do not. Recall is low by design (precision was prioritised), so the cohorts describe the selected videos, not every video on the subject. The recall intervals understate uncertainty from the large, sparsely reviewed pool of videos with no evidence. Known selection errors are listed in each subject config (`known_selection_errors`) and in each cohort summary.
+
+### Frozen selections
+
+The selected IDs are frozen in `modeling/configs/subjects/selection_lock.json` (count, SHA-256, rule config, measured quality), with a read-only copy next to each selection file. Run configs carry `input.video_filter_sha256`, so a run fails if its selection file changes. Re-running the selector never overwrites a frozen selection: a different result is written to `selected_video_ids.candidate.csv`.
+
+### Models (approved)
+
+| Cohort | Topic k | Topic stability (seeds / subsamples) | Performance | Notes |
+|---|---:|---|---|---|
+| Gaming | 11 | 0.72 / 0.80 | k = 4, silhouette 0.33, stability 0.99 | Topics follow games and platforms; one mixed catch-all, one Spanish/Portuguese-language topic |
+| Sports | 6 | 0.97 / 0.87 | k = 4, silhouette 0.33, stability 1.00 | Cricket, NBA, combat sports & pro wrestling, football, North American leagues, mixed "other sports" |
+| Food & Cooking | 7 | 0.73 / 0.62 | k = 4, silhouette 0.35, stability 0.97 | Weakest model: three low-coherence topics and two grouped partly by language or format |
+
+### Approved topic labels
+
+Flags: `mixed` (several subjects), `multilingual` (grouped largely by language), `low_coherence` (titles fit other topics about as well), `off_topic_content` (contains known selection errors).
+
+**Gaming** (`gaming_kaggle_2025_10`)
+
+| # | Label | Videos | Coherence | Flags |
+|---|---|---:|---:|---|
+| 0 | Other Games: RPGs, Live-Service & Indie (mixed) | 1,241 | -0.047 | mixed, low_coherence |
+| 1 | Roblox & Steal a Brainrot | 523 | 0.165 |  |
+| 2 | GTA: GTA V, Online, RP & GTA 6 News | 462 | 0.165 |  |
+| 3 | Minecraft | 1,201 | 0.177 |  |
+| 4 | Sports Video Games: EA FC, Madden & NBA 2K | 338 | 0.085 |  |
+| 5 | Story & Horror Game Walkthroughs (Ghost of Yōtei-led) | 857 | 0.060 |  |
+| 6 | Nintendo, Mario & General Gameplay (mixed) | 1,142 | 0.021 | mixed |
+| 7 | Spanish & Portuguese-Language Gaming (Roblox, Minecraft, GTA) | 430 | 0.121 | multilingual |
+| 8 | Fortnite | 528 | 0.172 |  |
+| 9 | Shooters: Call of Duty & Battlefield | 387 | 0.142 |  |
+| 10 | Free Fire, Mobile Gaming & Gaming Shorts (mixed) | 525 | 0.051 | mixed |
+
+**Sports** (`sports_kaggle_2025_10`)
+
+| # | Label | Videos | Coherence | Flags |
+|---|---|---:|---:|---|
+| 0 | Cricket (India-focused) | 397 | 0.201 |  |
+| 1 | NBA & Basketball | 380 | 0.168 |  |
+| 2 | Other Sports: Action Sports, Gymnastics, Strength & More (mixed) | 464 | -0.018 | mixed, low_coherence |
+| 3 | Combat Sports & Pro Wrestling (UFC, MMA, Boxing, WWE) | 392 | 0.116 |  |
+| 4 | Football / Soccer (Clubs, Messi & Ronaldo) | 749 | 0.104 |  |
+| 5 | NFL & Other North American Leagues (mixed) | 286 | 0.069 | mixed |
+
+**Food & Cooking** (`food_cooking_kaggle_2025_10`)
+
+| # | Label | Videos | Coherence | Flags |
+|---|---|---:|---:|---|
+| 0 | Meat, BBQ & Street Food (mixed) | 320 | -0.014 | mixed, low_coherence |
+| 1 | Short Food Clips & Quick Recipes (format-based) | 234 | 0.052 | mixed, multilingual |
+| 2 | Indian & South Asian Home Recipes | 391 | 0.218 | multilingual |
+| 3 | Mukbang, MasterChef & Other Non-English Food Videos (mixed) | 112 | -0.026 | mixed, multilingual, low_coherence |
+| 4 | Cakes & Dessert Decorating | 146 | 0.281 |  |
+| 5 | Korean & ASMR Mukbang | 133 | 0.114 | multilingual |
+| 6 | General Recipe Videos (mixed) | 401 | -0.006 | mixed, low_coherence, off_topic_content |
+
+**Limitations specific to these cohorts:**
+- the same 2025 third-party snapshot (license unverified) and no Shorts / long-form split as the general cohort;
+- not comparable with the 2026 technology and science/math cohorts;
+- performance ranks come from each cohort's own model and are not comparable with the general model or across subjects;
+- selection precision below 90% for Sports and Food.
 
 ### Smoke testing
 

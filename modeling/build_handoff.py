@@ -52,6 +52,64 @@ def _rows(path: Path) -> str:
 
 
 QUALITY_FILES = ["data_quality_report.md", "exclusions.csv", "channel_coverage.csv", "feature_checks.csv"]
+SELECTION_FILES = ["selection_report.md", "selection_summary.json", "validation_strata.csv"]
+
+
+def _selection_headline(inp) -> list:
+    """A callout at the top of a subject cohort's summary: measured precision and recall, and the 90% target."""
+    import json
+
+    if not inp.get("video_filter_path"):
+        return []
+    f = (MODELING_DIR.parent / inp["video_filter_path"]).resolve().parent / "selection_summary.json"
+    if not f.exists():
+        return []
+    s = json.loads(f.read_text())
+    verdict = (f"**Meets the 90% precision target on the point estimate** (the 95% interval reaches down to "
+               f"{s['precision_ci'][0]:.1%})." if s["precision"] >= 0.9 else "**Did NOT meet the 90% precision target.**")
+    return [f"> **Selection quality ({s['display_name']}):** precision **{s['precision']:.1%}** "
+            f"(95% CI {s['precision_ci'][0]:.1%}–{s['precision_ci'][1]:.1%}), recall **{s['recall']:.0%}** "
+            f"(95% CI {s['recall_ci'][0]:.0%}–{s['recall_ci'][1]:.0%}). {verdict} "
+            "This cohort is a rule-based selection from a 2025-10-21 snapshot with almost no duration data, so there is "
+            "no Shorts / long-form split. Details under \"Subject selection\" and \"Limitations\".", ""]
+
+
+def _subject_selection_lines(inp) -> list:
+    """Measured quality, freeze checksum, and known errors of a subject selection (empty for other runs)."""
+    import json
+
+    if not inp.get("video_filter_path"):
+        return []
+    path = (MODELING_DIR.parent / inp["video_filter_path"]).resolve()
+    summary_path = path.parent / "selection_summary.json"
+    lock_path = MODELING_DIR / "configs" / "subjects" / "selection_lock.json"
+    s = json.loads(summary_path.read_text()) if summary_path.exists() else None
+    lock = json.loads(lock_path.read_text()) if lock_path.exists() else {}
+    entry = next((e for e in lock.values() if e["file"] == inp["video_filter_path"]), None)
+    lines = ["## Subject selection", ""]
+    if s is None:
+        return lines + ["- Selection summary not found; run `python -m modeling.subject_select run ...` first.", ""]
+    rule = json.loads((MODELING_DIR.parent / s["config"]).read_text())
+    lines += [
+        f"- **Definition:** {s['definition']}",
+        f"- **How selected:** a transparent rule over title keywords, similarity to the general model's "
+        f"{rule['display_name']} topic, and channel evidence (`{s['config']}`). {s['retained']:,} videos from "
+        f"{s['channels']:,} channels ({s['from_core_topic']:,} from the general topic, the rest recovered from other topics).",
+        f"- **Measured precision: {s['precision']:.1%}** (95% CI {s['precision_ci'][0]:.1%}–{s['precision_ci'][1]:.1%}; "
+        f"{s['precision_unsure_as_relevant']:.1%} if borderline cases count as relevant), from a blind manual review of "
+        f"{s['reviewed']} sampled videos in round(s) {s['measurement_rounds']} that were not used to tune the rule."
+        + (" **This is below the 90% target:** expect roughly one unrelated video in "
+           f"{max(2, round(1 / (1 - s['precision'])))}." if s["precision"] < 0.9 else ""),
+        f"- **Estimated recall: {s['recall']:.0%}** (95% CI {s['recall_ci'][0]:.0%}–{s['recall_ci'][1]:.0%}). Many relevant "
+        "videos are not in the cohort, so topic and genre shares describe this selection, not all such videos.",
+        *([f"- **Frozen selection:** {entry['videos']:,} video IDs, SHA-256 `{entry['sha256'][:16]}…` "
+           f"(`modeling/configs/subjects/selection_lock.json`, frozen {entry['frozen_on']})."] if entry else []),
+        "- **Independent models:** topics and performance ranks were fitted on this cohort alone. They are not the "
+        "general model's topics or ranks, and ranks are not comparable across the Gaming, Sports and Food cohorts.",
+        "- **Known selection errors:**", *[f"  - {e}" for e in rule.get("known_selection_errors", [])],
+        "- **Reviewer:** sampled videos were judged from title and channel by one reviewer; judgments are in "
+        "`modeling/review/subject_validation/`.", ""]
+    return lines
 
 
 def cohort_summary(run_dir: Path) -> str:
@@ -80,6 +138,7 @@ def cohort_summary(run_dir: Path) -> str:
     fmts = videos["video_format"].value_counts()
     lines = [
         f"# Cohort summary: `{m['run_name']}`", "",
+        *_selection_headline(inp),
         "Everything in this file comes from this package's own CSVs. The worked examples in "
         "`VISUALIZATION_HANDOFF.md` come from the finalized tech Kaggle 2025 run; use the numbers here for this cohort.", "",
         f"- **Cohort:** `{m['cohort']}`. **Source:** {source}.",
@@ -103,7 +162,12 @@ def cohort_summary(run_dir: Path) -> str:
         *([f"- **Channel filter:** `{inp['channel_filter_path']}` (reviewed classification of every registered channel). "
            f"{q.get('dropped_channel_filter', 0):,} snapshot-selected videos from excluded channels were left out; the "
            "source data and cohort membership are unchanged."] if inp.get("channel_filter_path") else []),
+        *([f"- **Video selection:** `{inp['video_filter_path']}`, a reviewed subject selection from the general cohort "
+           f"(rules and validated precision in `modeling/configs/subjects/` and the selection report). "
+           f"{q.get('dropped_video_filter', 0):,} loaded videos outside the selection were left out."]
+          if inp.get("video_filter_path") else []),
         "",
+        *_subject_selection_lines(inp),
         "## Topics", "",
         f"- **k = {topics['k']}** ({topics['selection']}). Cosine silhouette at this k is {chosen['cosine_silhouette']:.3f}, "
         f"which is weak separation. Topics overlap and are not cleanly separated categories.",
@@ -183,7 +247,9 @@ def cohort_summary(run_dir: Path) -> str:
     lines += ["", "## Files specific to this cohort", "",
               "- `csv/topic_label_review.csv`, `review/topic_label_review.md`: label proposals and flags.",
               "- `quality/` (Supabase runs): `data_quality_report.md`, `exclusions.csv` (every exclusion step), "
-              "`channel_coverage.csv` (why each registered channel is or isn't modeled), and `feature_checks.csv`.", ""]
+              "`channel_coverage.csv` (why each registered channel is or isn't modeled), and `feature_checks.csv`.",
+              "- `quality/subject_*` (subject cohorts): the selection report, measured precision/recall "
+              "(`subject_selection_summary.json`), and the review strata (`subject_validation_strata.csv`).", ""]
     return "\n".join(lines)
 
 
@@ -200,6 +266,16 @@ def build(run_dir: Path, out_root: Path = None) -> Path:
         (dest / "quality").mkdir()
         for f in quality:
             shutil.copy2(run_dir / f, dest / "quality" / f)
+    # Subject cohorts: the selection's own quality evidence (rule report, measured quality, review strata; no titles).
+    import json as _json
+    video_filter = _json.loads((run_dir / "run_manifest.json").read_text())["config"]["input"].get("video_filter_path")
+    if video_filter:
+        sel_dir = (MODELING_DIR.parent / video_filter).parent
+        (dest / "quality").mkdir(exist_ok=True)
+        for f in SELECTION_FILES:
+            if not (sel_dir / f).exists():
+                raise FileNotFoundError(f"{sel_dir / f} missing; run modeling.subject_select first")
+            shutil.copy2(sel_dir / f, dest / "quality" / f"subject_{f}")
 
     missing = []
     for name in HANDOFF_CSVS:
